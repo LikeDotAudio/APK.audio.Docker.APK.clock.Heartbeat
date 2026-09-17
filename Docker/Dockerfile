@@ -9,9 +9,9 @@
 #    beside this file, but a plain `docker build` (no buildx installed) is the
 #    legacy builder, which reads `<context>/.dockerignore` only.
 #
-# ITS OWN STACK, NOT A SERVICE OF THE WEBPORTAL: every container gets a folder
-# at the pod root, and the source it builds stays where the other builds of it
-# already look (APK:BareMetal/SRC/Core). This folder holds the recipe only.
+# ITS OWN STACK, NOT A SERVICE OF THE WEBPORTAL: every container gets a repo
+# at the pod root, recipe in Docker/ and source in SRC/ — the crate left
+# APK:BareMetal/SRC/Core for this stack's SRC/, and left Core's member list.
 #
 # WHY ITS OWN FILE. It used to build the portal Dockerfile: the whole Core
 # workspace (orchestrator, pyo3, every protocol plugin), and a runtime stage that
@@ -19,13 +19,13 @@
 # — to run one binary with four dependencies that talks only to the broker. The
 # image measured 1.73 GB. PLAN-3314.01.
 #
-# OUT OF THE WORKSPACE, ON PURPOSE. The crate is copied to a folder with no
-# Cargo.toml above it, so cargo builds it standalone and never loads the other
-# workspace members' manifests — which is what would drag the plugins, the
-# Softapps DataMigration crate and pyo3 back into the context. Core's Cargo.lock
-# comes along as the crate's own, so every version is the one the workspace
-# already resolved; cargo prunes the entries this crate does not use (which is
-# also why there is no --locked: the pruning is a lockfile edit).
+# OUT OF THE WORKSPACE, ON PURPOSE. SRC/Cargo.toml carries an empty
+# `[workspace]`, so cargo builds it standalone and never loads Core's members'
+# manifests — which is what would drag the plugins, the Softapps DataMigration
+# crate and pyo3 back into the context. SRC/Cargo.lock began as a copy of Core's,
+# so every version is the one Core already resolved; cargo prunes the entries
+# this crate does not use (which is also why there is no --locked: the pruning
+# is a lockfile edit).
 
 # ---------- build ----------
 FROM rust:1.94-slim-bookworm AS build
@@ -36,16 +36,17 @@ WORKDIR /src
 # `:` is the separator (see the note in APK:BareMetal's Dockerfile).
 ENV CARGO_TARGET_DIR=/src/target
 
-# The destinations mirror the relative path in the crate's manifest —
-# `../../contracts/rust` from node/Core/heartbeat is node/contracts/rust — so
-# the manifest builds unedited. contracts/tokens rides along because tokens.rs
-# compiles brand.json in with include_str!.
-COPY ["contracts/rust",   "./node/contracts/rust"]
-COPY ["contracts/tokens", "./node/contracts/tokens"]
-COPY ["APK:PODS/POD:APK/APK:BareMetal/SRC/Core/CLOCK:metronome:HEARTBEAT", "./node/Core/heartbeat"]
-COPY ["APK:PODS/POD:APK/APK:BareMetal/SRC/Core/Cargo.lock", "./node/Core/heartbeat/Cargo.lock"]
+# THE DESTINATIONS MIRROR THE CHECKOUT, so the manifest builds unedited: it
+# reaches contracts as `../../APK:BareMetal/SRC/contracts/rust` from SRC/. In a
+# checkout that is a SYMLINK to <repo>/contracts, which COPY would carry as a
+# link pointing out of the image, so the real directories are copied to the
+# place the link names. contracts/tokens rides along because tokens.rs compiles
+# brand.json in with include_str!. The lockfile is SRC/'s own and comes with it.
+COPY ["contracts/rust",   "./APK:PODS/POD:APK/APK:BareMetal/SRC/contracts/rust"]
+COPY ["contracts/tokens", "./APK:PODS/POD:APK/APK:BareMetal/SRC/contracts/tokens"]
+COPY ["APK:PODS/POD:APK/APK:clock:Heartbeat/SRC", "./APK:PODS/POD:APK/APK:clock:Heartbeat/SRC"]
 
-RUN cargo build --release --manifest-path node/Core/heartbeat/Cargo.toml \
+RUN cargo build --release --manifest-path "APK:PODS/POD:APK/APK:clock:Heartbeat/SRC/Cargo.toml" \
     && strip /src/target/release/apkaudio-heartbeat
 
 # ---------- runtime ----------

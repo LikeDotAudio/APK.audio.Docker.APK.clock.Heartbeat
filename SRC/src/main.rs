@@ -439,7 +439,7 @@ mod tier_parity {
     /// Only the test build reads it: the image's build stage copies the node
     /// and nothing under `APK:OS/`, and this module is `#[cfg(test)]`.
     const SHELL_CLOCK: &str =
-        include_str!("../../../../../APK:audio:WebPortal/SRC/APK:OS/Midi/heartbeat/heartbeat-clock.js");
+        include_str!("../../../APK:web:Static/SRC/APK:OS/Midi/heartbeat/heartbeat-clock.js");
 
     /// `OS.HEARTBEAT_TIERS` as the shell actually declares it.
     ///
