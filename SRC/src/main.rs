@@ -170,6 +170,9 @@ const AGENT_NAME: &str = "heartbeat";
 struct TierState {
     enabled: AtomicBool,
     ticks: AtomicU64,
+    /// Rung when the switch turns this tier ON. A tier that is off waits here
+    /// instead of on its own period — see the tier loop.
+    wake: tokio::sync::Notify,
 }
 
 #[tokio::main]
@@ -187,7 +190,7 @@ async fn main() {
                 if cli.off.iter().any(|n| n.eq_ignore_ascii_case(t.name)) {
                     on = false;
                 }
-                TierState { enabled: AtomicBool::new(on), ticks: AtomicU64::new(0) }
+                TierState { enabled: AtomicBool::new(on), ticks: AtomicU64::new(0), wake: tokio::sync::Notify::new() }
             })
             .collect(),
     );
@@ -243,6 +246,18 @@ async fn main() {
         let period = tier.period_ms;
         tokio::spawn(async move {
             loop {
+                // A TIER THAT IS OFF SLEEPS UNTIL IT IS SWITCHED ON, not until
+                // its next edge. The check used to come after the sleep, so
+                // Milli, Centi and Frame — all off by default — still woke on
+                // every edge to find they had nothing to say: about 1 130
+                // wakeups a second and most of this container's 0.57 % of a
+                // core, measured on 2026-09-17 (PLAN-3319.01). `notify_one`
+                // keeps a permit when nobody is waiting, so a switch that lands
+                // between the load and the await is not lost.
+                if !states[index].enabled.load(Ordering::Relaxed) {
+                    states[index].wake.notified().await;
+                    continue;
+                }
                 let now = unix_ms();
                 let hour_start = now - (now % HOUR_MS);
                 let elapsed = now - hour_start;
@@ -397,6 +412,9 @@ async fn main() {
                 };
                 if let Some(on) = parse_switch(&p.payload) {
                     let was = states[index].enabled.swap(on, Ordering::Relaxed);
+                    if on {
+                        states[index].wake.notify_one();
+                    }
                     if was != on {
                         println!("🎛️  {} → {}", TIERS[index].name, if on { "ON" } else { "off" });
                     }
@@ -522,7 +540,7 @@ mod agent_roster {
 
     const SCHEMA: &str = concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../contracts/schemas/AgentHeartbeat.schema.json"
+        "/../../../../contracts/schemas/AgentHeartbeat.schema.json"
     );
 
     fn schema() -> serde_json::Value {
