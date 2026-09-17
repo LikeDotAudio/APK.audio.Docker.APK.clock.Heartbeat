@@ -1,0 +1,51 @@
+# APK:clock:Heartbeat — the metronome of the bench, the Missions "Heartbeat" timer.
+#     docker compose -f 'APK:PODS/POD:APK/APK:clock:Heartbeat/Docker/docker-compose.yml' up -d --build
+# Normally started WITH the WebPortal, which includes this file:
+#     docker compose -f 'APK:PODS/POD:APK/APK:audio:WebPortal/Docker/docker-compose.yml' up -d
+# PATHS: this file is four rungs below the repo root (APK:PODS/POD:APK/<stack>/
+# Docker/), and the crate it builds reaches <repo>/contracts, so `../../../..` is
+# the context. Relative paths resolve against THIS file's directory.
+#
+# Its own service and not a thread inside the orchestrator, because the
+# orchestrator restarts whenever a panel rebuild goes wrong and a clock that
+# stops when something unrelated stops is not a clock. Its own STACK since
+# PLAN-3314.01: it used to build the whole portal image (1.73 GB) to run one
+# binary, and now builds that binary alone.
+# No ports: it only speaks to the broker. Which tiers it beats is decided by the
+# retained switches under …/Heartbeat/Enable/, written by the Missions panel, so
+# this service is started once and then left alone.
+
+# ONE PROJECT WITH THE REST (`apk-audio`), so the ecosystem containers clump as a
+# single group and `broker` below is the WebPortal's broker on the shared
+# `apk-audio_default` network.
+name: apk-audio
+
+services:
+  heartbeat:
+    build:
+      context: "../../../.."
+      dockerfile: "APK:PODS/POD:APK/APK:clock:Heartbeat/Docker/Dockerfile"   # relative to the context
+    image: portal-heartbeat:local
+    container_name: Portal-Heartbeat
+    restart: unless-stopped
+    # NO `depends_on: broker`, ON PURPOSE. The broker is declared in the
+    # WebPortal's file, and compose 2.40 refuses a file that depends on a service
+    # it does not define — even with `required: false` ("depends on undefined
+    # service"). So a started-alone heartbeat would not start at all. It does not
+    # need the ordering: the event loop retries every 3 s until a broker answers
+    # (CLOCK:metronome:HEARTBEAT/src/main.rs).
+    environment:
+      - APK_MQTT_HOST=broker
+      - APK_MQTT_PORT=1883
+      - APKAUDIO_LOG_DIR=/logs/Portal-Heartbeat
+    volumes:
+      - type: volume
+        source: apk-audio-logs
+        target: /logs
+    command: ["apkaudio-heartbeat"]
+
+volumes:
+  # LOGGER STORAGE — owned by DATABSE:volume:Log STORAGE, which is up first.
+  apk-audio-logs:
+    name: apk-audio-logs
+    external: true

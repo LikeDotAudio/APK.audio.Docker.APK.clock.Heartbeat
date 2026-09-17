@@ -1,0 +1,28 @@
+# APK:clock:Heartbeat — host-networking overlay, the heartbeat's half of
+# APK:audio:WebPortal/Docker/docker-compose.host.yml. Always AFTER that file:
+#     docker compose -f '…/APK:audio:WebPortal/Docker/docker-compose.yml' \
+#                    -f '…/APK:audio:WebPortal/Docker/docker-compose.host.yml' \
+#                    -f '…/APK:clock:Heartbeat/Docker/docker-compose.host.yml' up
+# (launch.py passes it for you.)
+#
+# THE OTHER SERVICE HAS TO COME WITH IT: `heartbeat` speaks only to the broker and
+# reaches it by the compose network alias `broker`, which exists only on the
+# bridge. Move the broker to the host stack and leave the heartbeat on the bridge
+# and the name stops resolving — the metronome retries for ever and the bench has
+# no clock. An overlay that moves one end of a conversation moves both ends.
+
+services:
+  heartbeat:
+    network_mode: host
+    environment:
+      # Sharing the host stack means the broker is simply on loopback.
+      - APK_MQTT_HOST=127.0.0.1
+      - APK_MQTT_PORT=1883
+      # mosquitto.conf is the AUTHENTICATED config, so the metronome has to say
+      # who it is. Passed through from the shell rather than written down: these
+      # are the credentials minted into DATABUS:Broker:MQTT/SRC/broker/passwd,
+      # and a compose file is not where a password lives. apkaudio-heartbeat
+      # reads the pair through apkaudio_contracts::broker_auth and connects
+      # anonymously without them, which the broker then refuses.
+      - APK_MQTT_USERNAME=${APK_MQTT_USERNAME:-}
+      - APK_MQTT_PASSWORD=${APK_MQTT_PASSWORD:-}
