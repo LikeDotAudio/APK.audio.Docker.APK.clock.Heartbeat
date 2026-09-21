@@ -1,5 +1,5 @@
 # APK:clock:Heartbeat — the metronome of the bench, the Missions "Heartbeat" timer.
-#     docker compose -f 'APK:PODS/POD:APK/APK:clock:Heartbeat/Docker/docker-compose.yml' up -d --build
+#     docker compose -f 'APK:PODS/POD:APK_THICK/APK:clock:Heartbeat/Docker/docker-compose.yml' up -d --build
 # Normally started WITH the portal broker, which includes this file:
 #     docker compose -f 'APK:PODS/POD:databus/DATABUS:Broker:MQTT/Docker/docker-compose.portal-broker.yml' up -d
 # PATHS: this file is four rungs below the repo root (APK:PODS/POD:APK/<stack>/
@@ -24,7 +24,7 @@ services:
   heartbeat:
     build:
       context: "../../../.."
-      dockerfile: "APK:PODS/POD:APK/APK:clock:Heartbeat/Docker/Dockerfile"   # relative to the context
+      dockerfile: "PODS/POD:THICK/clock:Heartbeat/Docker/Dockerfile"   # relative to the context
     image: portal-heartbeat:local
     container_name: Portal-Heartbeat
     restart: unless-stopped

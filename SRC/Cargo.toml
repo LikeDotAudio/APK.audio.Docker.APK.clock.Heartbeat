@@ -9,14 +9,14 @@ edition = "2021"
 #
 # ITS OWN WORKSPACE. It left Core's member list when it became its own stack
 # (APK:clock:Heartbeat), and cargo refuses a member that is not hierarchically
-# below its root, so it cannot be named from `APK:BareMetal/SRC/Core` any more.
+# below its root, so it cannot be named from `BareMetal/SRC/Core` any more.
 # The empty table stops cargo walking up looking for one. Its Cargo.lock began
 # as a copy of Core's, so the versions it resolves are the ones Core pins.
 [workspace]
 
 [dependencies]
 # The same lexical spelling Core, komand and the plugin workspace use.
-apkaudio-contracts = { path = "../../APK:BareMetal/SRC/contracts/rust" }
+apkaudio-contracts = { path = "../../BareMetal/SRC/contracts/rust" }
 tokio = { version = "1.36", features = ["full"] }
 rumqttc = "0.24"
 serde_json = { version = "1.0", features = ["preserve_order"] }

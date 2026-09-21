@@ -1,5 +1,5 @@
 # APK.audio — heartbeat image: apkaudio-heartbeat and nothing else.
-#   docker compose -f 'APK:PODS/POD:APK/APK:clock:Heartbeat/Docker/docker-compose.yml' build
+#   docker compose -f 'APK:PODS/POD:APK_THICK/APK:clock:Heartbeat/Docker/docker-compose.yml' build
 # ⚠️ The build context is the REPO ROOT (`context: ../../../..` from this
 #    stack's compose file), because the crate's one path dependency,
 #    apkaudio-contracts, lives at <repo>/contracts — outside the node. Every COPY
@@ -42,11 +42,11 @@ ENV CARGO_TARGET_DIR=/src/target
 # link pointing out of the image, so the real directories are copied to the
 # place the link names. contracts/tokens rides along because tokens.rs compiles
 # brand.json in with include_str!. The lockfile is SRC/'s own and comes with it.
-COPY ["contracts/rust",   "./APK:PODS/POD:APK/APK:BareMetal/SRC/contracts/rust"]
-COPY ["contracts/tokens", "./APK:PODS/POD:APK/APK:BareMetal/SRC/contracts/tokens"]
-COPY ["APK:PODS/POD:APK/APK:clock:Heartbeat/SRC", "./APK:PODS/POD:APK/APK:clock:Heartbeat/SRC"]
+COPY ["contracts/rust",   "./PODS/POD:THICK/BareMetal/SRC/contracts/rust"]
+COPY ["contracts/tokens", "./PODS/POD:THICK/BareMetal/SRC/contracts/tokens"]
+COPY ["PODS/POD:THICK/clock:Heartbeat/SRC", "./PODS/POD:THICK/clock:Heartbeat/SRC"]
 
-RUN cargo build --release --manifest-path "APK:PODS/POD:APK/APK:clock:Heartbeat/SRC/Cargo.toml" \
+RUN cargo build --release --manifest-path "PODS/POD:THICK/clock:Heartbeat/SRC/Cargo.toml" \
     && strip /src/target/release/apkaudio-heartbeat
 
 # ---------- runtime ----------
