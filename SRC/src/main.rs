@@ -175,7 +175,11 @@ struct TierState {
     wake: tokio::sync::Notify,
 }
 
-#[tokio::main]
+// TWO WORKERS, NOT ONE PER HOST CORE. A metronome is a handful of timer tasks
+// and one MQTT event loop; the default gave it twelve threads on this bench,
+// each existing to wait (PLAN-3319.01). Two keeps a slow publish from delaying
+// a tick without paying for ten more parked threads.
+#[tokio::main(flavor = "multi_thread", worker_threads = 2)]
 async fn main() {
     let cli = Cli::parse();
 

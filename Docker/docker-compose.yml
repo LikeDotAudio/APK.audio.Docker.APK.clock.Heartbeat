@@ -1,9 +1,9 @@
-# APK:clock:Heartbeat — the metronome of the bench, the Missions "Heartbeat" timer.
-#     docker compose -f 'APK:PODS/POD:APK_THICK/APK:clock:Heartbeat/Docker/docker-compose.yml' up -d --build
+# clock:Heartbeat — the metronome of the bench, the Missions "Heartbeat" timer.
+#     docker compose -f 'PODS/POD:THICK/clock:Heartbeat/Docker/docker-compose.yml' up -d --build
 # Normally started WITH the portal broker, which includes this file:
-#     docker compose -f 'APK:PODS/POD:databus/DATABUS:Broker:MQTT/Docker/docker-compose.portal-broker.yml' up -d
-# PATHS: this file is four rungs below the repo root (APK:PODS/POD:APK/<stack>/
-# Docker/), and the crate it builds reaches <repo>/contracts, so `../../../..` is
+#     docker compose -f 'PODS/POD:databus/DATABUS:Broker:MQTT/Docker/docker-compose.portal-broker.yml' up -d
+# PATHS: this file is four rungs below the repo root (PODS/POD:THICK/
+# clock:Heartbeat/Docker/), and the crate it builds reaches <repo>/contracts, so `../../../..` is
 # the context. Relative paths resolve against THIS file's directory.
 #
 # Its own service and not a thread inside the orchestrator, because the

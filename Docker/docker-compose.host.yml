@@ -1,8 +1,8 @@
-# APK:clock:Heartbeat — host-networking overlay, the heartbeat's half of
+# clock:Heartbeat — host-networking overlay, the heartbeat's half of
 # DATABUS:Broker:MQTT/Docker/docker-compose.portal-broker.host.yml. Always AFTER that file:
 #     docker compose -f '…/DATABUS:Broker:MQTT/Docker/docker-compose.portal-broker.yml' \
 #                    -f '…/DATABUS:Broker:MQTT/Docker/docker-compose.portal-broker.host.yml' \
-#                    -f '…/APK:clock:Heartbeat/Docker/docker-compose.host.yml' up
+#                    -f '…/POD:THICK/clock:Heartbeat/Docker/docker-compose.host.yml' up
 # (launch.py passes it for you.)
 #
 # THE OTHER SERVICE HAS TO COME WITH IT: `heartbeat` speaks only to the broker and
