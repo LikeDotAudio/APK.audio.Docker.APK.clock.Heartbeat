@@ -461,11 +461,11 @@ mod tier_parity {
     /// Only the test build reads it: the image's build stage copies the node
     /// and nothing under `OS/`, and this module is `#[cfg(test)]`.
     ///
-    /// It reads the real tree, `PODS/POD:THIN/OS`. It used to go three up into
+    /// It reads the real tree, `PODS/POD.THIN/OS`. It used to go three up into
     /// a pre-pod symlink alias of the front-end stack beside this one in
-    /// POD:THICK, which PLAN-3374.01 removed.
+    /// POD.THICK, which PLAN-3374.01 removed.
     const SHELL_CLOCK: &str =
-        include_str!("../../../../POD:THIN/OS/Midi/heartbeat/heartbeat-clock.js");
+        include_str!("../../../../POD.THIN/OS/Midi/heartbeat/heartbeat-clock.js");
 
     /// `OS.HEARTBEAT_TIERS` as the shell actually declares it.
     ///

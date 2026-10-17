@@ -1,8 +1,8 @@
-# clock:Heartbeat — host-networking overlay, the heartbeat's half of
-# DATABUS:Broker:MQTT/Docker/docker-compose.portal-broker.host.yml. Always AFTER that file:
-#     docker compose -f '…/DATABUS:Broker:MQTT/Docker/docker-compose.portal-broker.yml' \
-#                    -f '…/DATABUS:Broker:MQTT/Docker/docker-compose.portal-broker.host.yml' \
-#                    -f '…/POD:THICK/clock:Heartbeat/Docker/docker-compose.host.yml' up
+# CLOCK.Heartbeat — host-networking overlay, the heartbeat's half of
+# DATABUS.Broker.MQTT/Docker/docker-compose.portal-broker.host.yml. Always AFTER that file:
+#     docker compose -f '…/DATABUS.Broker.MQTT/Docker/docker-compose.portal-broker.yml' \
+#                    -f '…/DATABUS.Broker.MQTT/Docker/docker-compose.portal-broker.host.yml' \
+#                    -f '…/POD.THICK/CLOCK.Heartbeat/Docker/docker-compose.host.yml' up
 # (launch.py passes it for you.)
 #
 # THE OTHER SERVICE HAS TO COME WITH IT: `heartbeat` speaks only to the broker and
@@ -20,7 +20,7 @@ services:
       - APK_MQTT_PORT=1883
       # mosquitto.conf is the AUTHENTICATED config, so the metronome has to say
       # who it is. Passed through from the shell rather than written down: these
-      # are the credentials minted into DATABUS:Broker:MQTT/SRC/broker/passwd,
+      # are the credentials minted into DATABUS.Broker.MQTT/SRC/broker/passwd,
       # and a compose file is not where a password lives. apkaudio-heartbeat
       # reads the pair through apkaudio_contracts::broker_auth and connects
       # anonymously without them, which the broker then refuses.

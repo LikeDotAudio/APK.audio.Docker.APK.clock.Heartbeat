@@ -42,11 +42,11 @@ ENV CARGO_TARGET_DIR=/src/target
 # link pointing out of the image, so the real directories are copied to the
 # place the link names. contracts/tokens rides along because tokens.rs compiles
 # brand.json in with include_str!. The lockfile is SRC/'s own and comes with it.
-COPY ["contracts/rust",   "./PODS/POD:THICK/BareMetal/SRC/contracts/rust"]
-COPY ["contracts/tokens", "./PODS/POD:THICK/BareMetal/SRC/contracts/tokens"]
-COPY ["PODS/POD:THICK/clock:Heartbeat/SRC", "./PODS/POD:THICK/clock:Heartbeat/SRC"]
+COPY ["contracts/rust",   "./PODS/POD.THICK/NODE.BareMetal/SRC/contracts/rust"]
+COPY ["contracts/tokens", "./PODS/POD.THICK/NODE.BareMetal/SRC/contracts/tokens"]
+COPY ["PODS/POD.THICK/CLOCK.Heartbeat/SRC", "./PODS/POD.THICK/CLOCK.Heartbeat/SRC"]
 
-RUN cargo build --release --manifest-path "PODS/POD:THICK/clock:Heartbeat/SRC/Cargo.toml" \
+RUN cargo build --release --manifest-path "PODS/POD.THICK/CLOCK.Heartbeat/SRC/Cargo.toml" \
     && strip /src/target/release/apkaudio-heartbeat
 
 # ---------- runtime ----------
