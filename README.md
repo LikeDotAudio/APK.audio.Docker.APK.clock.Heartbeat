@@ -1,5 +1,7 @@
 # CLOCK.Heartbeat
 
+**Wiki:** [Documentation/README.md](Documentation/README.md) — principles, architecture, delivery.
+
 The bench metronome (`apkaudio-heartbeat`) as its own container: `Portal-Heartbeat`, image
 `portal-heartbeat:local`. It cuts the hour into tiers — 100 beats, 100 sub-beats per beat, plus the
 ordinary second, minute and hour — and fires a `GO` on each tier's own MQTT topic, phase-locked to
