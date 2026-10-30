@@ -1,5 +1,5 @@
 # APK.audio — heartbeat image: apkaudio-heartbeat and nothing else.
-#   docker compose -f 'APK:PODS/POD:APK_THICK/APK:clock:Heartbeat/Docker/docker-compose.yml' build
+#   docker compose -f 'PODS/POD.THICK/CLOCK.Heartbeat/Docker/docker-compose.yml' build
 # ⚠️ The build context is the REPO ROOT (`context: ../../../..` from this
 #    stack's compose file), because the crate's one path dependency,
 #    apkaudio-contracts, lives at <repo>/contracts — outside the node. Every COPY
@@ -33,11 +33,11 @@ FROM rust:1.94-slim-bookworm AS build
 WORKDIR /src
 
 # Not under a colon: cargo prepends <target-dir>/*/deps to LD_LIBRARY_PATH, where
-# `:` is the separator (see the note in APK:BareMetal's Dockerfile).
+# `:` is the separator (see the note in NODE.BareMetal's Dockerfile).
 ENV CARGO_TARGET_DIR=/src/target
 
 # THE DESTINATIONS MIRROR THE CHECKOUT, so the manifest builds unedited: it
-# reaches contracts as `../../APK:BareMetal/SRC/contracts/rust` from SRC/. In a
+# reaches contracts as `../../NODE.BareMetal/SRC/contracts/rust` from SRC/. In a
 # checkout that is a SYMLINK to <repo>/contracts, which COPY would carry as a
 # link pointing out of the image, so the real directories are copied to the
 # place the link names. contracts/tokens rides along because tokens.rs compiles

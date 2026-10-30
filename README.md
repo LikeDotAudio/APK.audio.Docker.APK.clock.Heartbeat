@@ -1,18 +1,71 @@
-# APK:clock:Heartbeat
+# CLOCK.Heartbeat
 
 The bench metronome (`apkaudio-heartbeat`) as its own container: `Portal-Heartbeat`, image
-`portal-heartbeat:local`.
+`portal-heartbeat:local`. It cuts the hour into tiers — 100 beats, 100 sub-beats per beat, plus the
+ordinary second, minute and hour — and fires a `GO` on each tier's own MQTT topic, phase-locked to
+the top of the hour. It is the Missions "Timer"; the OS drum kit (`POD.THIN/OS/Midi/heartbeat/`) plays to it.
 
 | | |
 |---|---|
 | **Recipe** | `Docker/Dockerfile`, `Docker/docker-compose.yml`, `Docker/docker-compose.host.yml` (host-networking overlay) |
-| **Source** | `SRC/` (this repository — https://github.com/LikeDotAudio/APK.audio.Docker.APK.clock.Heartbeat.git) — the `apkaudio-heartbeat` crate, plus `<repo>/contracts` |
+| **Source** | `SRC/` (this repository — https://github.com/LikeDotAudio/APK.audio.Docker.APK.clock.Heartbeat.git) — the `apkaudio-heartbeat` crate, one file (`SRC/src/main.rs`), its own empty `[workspace]`, plus `apkaudio-contracts` from `NODE.BareMetal/SRC/contracts/rust` |
 | **Build context** | repo root — trimmed by `<repo>/.dockerignore`, the one ignore file both compose's BuildKit and a plain `docker build` read |
-| **Talks to** | the broker only (`broker:1883` on `apk-audio_default`) |
-| **Publishes** | no ports |
+| **Talks to** | the broker only (`broker:1883` on `apk-audio_default`; `127.0.0.1:1883` under the host overlay, with `APK_MQTT_USERNAME` / `APK_MQTT_PASSWORD` from the shell) |
+| **Publishes** | no ports. Logs to the external `apk-audio-logs` volume at `/logs/Portal-Heartbeat`. Runs as `nobody` (`USER 65534:65534`) |
 
-Started with the portal broker (`POD.databus/DATABUS.Broker.MQTT/Docker/docker-compose.portal-broker.yml`), which `include:`s this file. PLAN-3314.01 moved it out of the portal image,
-which compiled the whole Core workspace and copied 2.2 GB of Softapps to run this one binary.
+Started with the portal broker (`POD.databus/DATABUS.Broker.MQTT/Docker/docker-compose.portal-broker.yml`),
+which `include:`s this file; `POD.THIN/WEB.Frontend-Assets/SRC/launcher/launch.py` adds the host overlay
+after the broker's own. PLAN-3314.01 moved it out of the portal image, which compiled the whole Core
+workspace and copied 2.2 GB of Softapps to run this one binary.
+
+## On the bus
+
+Root `APK.audio/System/Missions/Timer/Heartbeat` (`--root` / `APK_HEARTBEAT_ROOT`).
+
+| Topic | Direction | Retained | Payload |
+|---|---|---|---|
+| `<root>/<Tier>` | out | no | `GO:<edge-in-hour>:<unix-µs>` on every edge |
+| `<root>/Status` | out | yes | once a second: `status`, `beat`, `sub`, `second`, `minute`, and per tier `periodMs`, `perHour`, `enabled`, `ticks`. Last will: `{"status":"offline"}` |
+| `<root>/Enable/<Tier>` | in | yes (written by the Missions panel) | a switch: `1`/`on`/`true`/`go`… or the widget engine's `{"value": …}` wrapper |
+| `APK.audio/System/Agents/heartbeat` | out | yes | the contract's `AgentHeartbeat`, every `BEAT_INTERVAL_MS` |
+
+| Tier | Period | Default |
+|---|---|---|
+| Milli | 1 ms | off |
+| Centi | 10 ms | off |
+| Frame | 36 ms | off |
+| Sub | 360 ms | on |
+| Second | 1 s | on |
+| Beat | 36 s | on |
+| Minute | 60 s | on |
+| Hour | 1 h | on |
+
+## Run and test
+
+```bash
+cd SRC
+cargo test --offline          # 4 tests, pass 2026-10-30
+cargo run -- --help           # --host, --port, --root, --client-id, --on TIER, --off TIER
+docker compose -f 'PODS/POD.THICK/CLOCK.Heartbeat/Docker/docker-compose.yml' up -d --build   # from the repo root
+```
+
+The tests hold two contracts: the tier table matches `OS.HEARTBEAT_TIERS` in
+`POD.THIN/OS/Midi/heartbeat/heartbeat-clock.js` (read in with `include_str!`), and the roster beat carries every
+field `contracts/schemas/AgentHeartbeat.schema.json` requires.
+
+## Philosophy
+
+- **A clock is a process, not a tab.** The pulse lives in a scheduled Rust process because a throttled browser `setInterval` "is not a clock, it is a suggestion"; the GUI only flips switches (`SRC/src/main.rs`, module doc).
+- **Its own lifetime.** Its own container, not a thread in the orchestrator, so a panel rebuild that restarts the orchestrator does not stop the clock (`Docker/docker-compose.yml`, header) — the Dockers doctrine's "a container is a lifetime".
+- **No drift by construction.** Every period divides 3 600 000 ms and each deadline is recomputed from the wall clock, never accumulated, so every tier fires on the same edge at :00:00 (`TIERS`, the tier loop; `every_period_divides_the_hour`).
+- **Opt in to load.** The fast tiers are off by default and an off tier sleeps until switched on rather than waking every edge (`default_on`, `wake: Notify`; PLAN-3319.01).
+- **Events are not retained, conclusions are.** `GO` is fire-and-forget at QoS 0; `Status`, the switches and the agent row are retained (`try_publish(..., false/true, ...)`).
+- **Say when you are dead.** The last will goes on the same `Status` topic the clock reports on, and the agent row beats so a reader can judge it stale (`set_last_will`, the roster block).
+- **Read generously, never guess.** A switch accepts the bare word, a number or the widget wrapper; an unreadable payload leaves the switch where it was (`parse_switch`).
+- **One authority per table, checked.** The daemon owns the tier periods; the shell's copy is compared by a test rather than trusted (`tier_parity`).
+- **Keep going on errors.** A broker error is logged and retried every 3 s; there is no `depends_on: broker` (`main` event loop; `Docker/docker-compose.yml`).
+
+Plans for this repo live in the house roadmap, `Documentation/🛣Roadmap/roadmap.htm` in APK.audio.
 
 ---
 
