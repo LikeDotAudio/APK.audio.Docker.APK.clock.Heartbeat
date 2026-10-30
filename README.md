@@ -52,7 +52,7 @@ docker compose -f 'PODS/POD.THICK/CLOCK.Heartbeat/Docker/docker-compose.yml' up 
 ```
 
 The tests hold two contracts: the tier table matches `OS.HEARTBEAT_TIERS` in
-`POD.THIN/OS/Midi/heartbeat/heartbeat-clock.js` (read in with `include_str!`), and the roster beat carries every
+`POD.THIN/OS/Midi/heartbeat/heartbeat-clock.js` (found by `build.rs`, read in with `include_str!`; without an OS tree beside the crate the comparison is not built and `shell_clock_missing` passes, unless a `POD.THIN` is there), and the roster beat carries every
 field `contracts/schemas/AgentHeartbeat.schema.json` requires.
 
 ## Philosophy

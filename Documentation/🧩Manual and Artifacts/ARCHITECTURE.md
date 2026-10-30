@@ -24,4 +24,4 @@ apkaudio-heartbeat [--host H] [--port P] [--root TOPIC] [--client-id ID] [--on T
 
 ## Tests (`cargo test --offline` in `SRC/`, 4 pass)
 
-`the_shell_and_the_daemon_agree_on_every_tier` (against `OS/Midi/heartbeat/heartbeat-clock.js`), `every_period_divides_the_hour`, `the_published_beat_carries_every_required_field` and `status_and_agent_are_values_the_schema_admits` (against `contracts/schemas/AgentHeartbeat.schema.json`).
+`the_shell_and_the_daemon_agree_on_every_tier` (against `OS/Midi/heartbeat/heartbeat-clock.js`, located by `build.rs`; `shell_clock_missing` stands in where there is no OS tree), `every_period_divides_the_hour`, `the_published_beat_carries_every_required_field` and `status_and_agent_are_values_the_schema_admits` (against `contracts/schemas/AgentHeartbeat.schema.json`).

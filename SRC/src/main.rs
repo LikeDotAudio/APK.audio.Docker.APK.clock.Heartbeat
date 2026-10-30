@@ -449,7 +449,7 @@ mod tier_parity {
     use super::{HOUR_MS, TIERS};
 
     /// The shell's copy of the table, pulled in AT COMPILE TIME so the next
-    /// move of that tree is a build error rather than a panic on a full run.
+    /// move of that tree is a build-time miss rather than a panic on a full run.
     ///
     /// It was four `..` from `CARGO_MANIFEST_DIR` and read at run time, which
     /// was the repository root until `APK:DOCKERS/` was introduced and the
@@ -458,14 +458,13 @@ mod tier_parity {
     /// one test holding the two halves of this table together stopped comparing
     /// them (PLAN-302.01, the same miss as the orchestrator's).
     ///
-    /// Only the test build reads it: the image's build stage copies the node
-    /// and nothing under `OS/`, and this module is `#[cfg(test)]`.
-    ///
-    /// It reads the real tree, `PODS/POD.THIN/OS`. It used to go three up into
-    /// a pre-pod symlink alias of the front-end stack beside this one in
-    /// POD.THICK, which PLAN-3374.01 removed.
-    const SHELL_CLOCK: &str =
-        include_str!("../../../../POD.THIN/OS/Midi/heartbeat/heartbeat-clock.js");
+    /// build.rs finds `PODS/POD.THIN/OS/Midi/heartbeat/heartbeat-clock.js` (or
+    /// `$APK_OS_DIR/Midi/...`) and hands its path over as `APK_SHELL_CLOCK`
+    /// with `cfg(shell_clock)`. Without it -- the image's build context, a
+    /// standalone clone -- the crate still compiles and `shell_clock_missing`
+    /// below decides whether that is allowed.
+    #[cfg(shell_clock)]
+    const SHELL_CLOCK: &str = include_str!(env!("APK_SHELL_CLOCK"));
 
     /// `OS.HEARTBEAT_TIERS` as the shell actually declares it.
     ///
@@ -473,6 +472,7 @@ mod tier_parity {
     /// the test would be a THIRD place for it to drift, and it would pass
     /// while the other two disagreed — which is the exact failure this exists
     /// to catch.
+    #[cfg(shell_clock)]
     fn shell_tiers() -> Vec<(String, u64)> {
         let src = SHELL_CLOCK;
 
@@ -497,6 +497,25 @@ mod tier_parity {
             .collect()
     }
 
+    /// No shell file found by build.rs. Fine where there is no OS tree to
+    /// compare with; a failure where there is one -- a `POD.THIN` beside this
+    /// crate means the checkout, and the file has moved out from under the test.
+    #[cfg(not(shell_clock))]
+    #[test]
+    fn shell_clock_missing() {
+        let manifest = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        if let Some(pod) = manifest.ancestors().map(|up| up.join("POD.THIN")).find(|p| p.is_dir()) {
+            panic!(
+                "{} exists but holds no OS/Midi/heartbeat/heartbeat-clock.js, so the \
+                 tier table cannot be compared. Point build.rs at it (APK_OS_DIR) or \
+                 follow the move.",
+                pod.display()
+            );
+        }
+        eprintln!("tier_parity: no PODS/POD.THIN/OS beside this crate -- shell comparison not built");
+    }
+
+    #[cfg(shell_clock)]
     #[test]
     fn the_shell_and_the_daemon_agree_on_every_tier() {
         let shell = shell_tiers();

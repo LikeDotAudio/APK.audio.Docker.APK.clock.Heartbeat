@@ -19,6 +19,6 @@ Container `Portal-Heartbeat`, compose project `apk-audio`, `restart: unless-stop
 
 ## Not automated
 
-- No CI; the tests run only by hand and need the monorepo checkout (they `include_str!` the OS drum kit's tier table).
+- No CI; the tests run only by hand. `build.rs` looks for the OS drum kit's tier table (`$APK_OS_DIR`, else `POD.THIN/OS` up from the crate); where there is none the crate still compiles and the tier comparison is replaced by `shell_clock_missing`. The `agent_roster` tests still read `contracts/schemas/` at the monorepo root.
 - No pre-build gate covers it; the image is rebuilt by hand.
 - No live URL: its output is MQTT only.
