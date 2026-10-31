@@ -15,18 +15,18 @@ Container `Portal-Heartbeat`, compose project `apk-audio`, `restart: unless-stop
 
 ## Tested
 
-`cd SRC && cargo test --locked` — 18 tests, the one local check (no CI in this repo). `python3 .apk.scripts/smoke.py PODS/POD.THICK/CLOCK.Heartbeat` (root) checks the repo is pushed and `Portal-Heartbeat` is running; results in [SMOKE.md](../%F0%9F%A7%A9Manual%20and%20Artifacts/SMOKE.md).
+`cd SRC && cargo test --locked` — 16 tests, the one local check (no CI in this repo). `python3 .apk.scripts/smoke.py PODS/POD.THICK/CLOCK.Heartbeat` (root) checks the repo is pushed and `Portal-Heartbeat` is running; results in [SMOKE.md](../%F0%9F%A7%A9Manual%20and%20Artifacts/SMOKE.md).
 
 ## Not automated
 
-- No CI; `cargo test --locked` runs by hand. `build.rs` looks for the OS drum kit's tier table (`$APK_OS_DIR`, else `POD.THIN/OS` up from the crate); where there is none the crate still compiles and the tier comparison is replaced by `shell_clock_missing`. The `agent_roster` tests read `contracts/schemas/` the same way (`$APK_CONTRACTS_DIR`, else a `contracts/` up from the crate); standalone, `schema_missing` stands in.
+- No CI; `cargo test --locked` runs by hand. `build.rs` only locates the roster schema. The `agent_roster` tests read `contracts/schemas/` the same way (`$APK_CONTRACTS_DIR`, else a `contracts/` up from the crate); standalone, `schema_missing` stands in.
 - No pre-build gate covers it; the image is rebuilt by hand.
 - No live URL: its output is MQTT only.
 
 ## Delivered from the 2026-10-30 audit
 
 - **Contracts from the SDK tag, image from SRC/ alone** — `SRC/Cargo.toml` takes `apkaudio-contracts` by `git … tag = "sdk-v0.5"` (was a path through NODE.BareMetal's `SRC/contracts` symlink); `Cargo.lock` pins commit f887018; `Docker/docker-compose.yml` builds with `context: ../SRC`, the Dockerfile copies only `SRC/` (no root COPYs); `build.rs` now locates `contracts/schemas/AgentHeartbeat.schema.json` for the roster tests (standalone: `schema_missing`). Verified: `cargo test --locked` (18 pass) in the checkout and in a standalone copy outside it (17 pass, both guards skip), `docker build -f Docker/Dockerfile SRC` succeeds and the binary runs `--help`.
-- **One tier table** — `SRC/tiers.json` is the only copy (was `TIERS` in `main.rs`); `src/tiers.rs` compiles it in and refuses a period that does not divide the hour, a duplicate or a non-segment name; it is published retained at `<root>/Tiers` on every connect. The OS shell's `OS.HEARTBEAT_TIERS` stays guarded by the parity test until the shell reads `<root>/Tiers` (handoff filed to POD.THIN/OS). Part of the Missions Timer app the OS drum kit plays to.
+- **One tier table** — `SRC/tiers.json` is the only copy (was `TIERS` in `main.rs`); `src/tiers.rs` compiles it in and refuses a period that does not divide the hour, a duplicate or a non-segment name; it is published retained at `<root>/Tiers` on every connect. The OS shell now reads `<root>/Tiers` (peer session), so the cross-repo `tier_parity` test and build.rs's search for the OS file are retired. Part of the Missions Timer app the OS drum kit plays to.
 - **Locked image build** — `cargo build --release --locked` in `Docker/Dockerfile`. Verified by the docker build above.
 - **One local check** — `cd SRC && cargo test --locked` (no workflow in this repo; nothing added to the root deploy). README "Run and test".
 - **MQTT behind `bus.rs`** — topics, session options/will and the publish helpers (QoS/retain by meaning) live in `src/bus.rs`; the scheduling (`next_edge`, `go_payload`, `until_next_second`) and the documents (`status_doc`, `table_doc`) are pure functions in `src/tiers.rs`, tested without a client (7 new tests).

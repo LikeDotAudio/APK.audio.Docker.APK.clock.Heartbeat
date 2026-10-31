@@ -12,7 +12,7 @@ The bench metronome: one Rust daemon (`SRC/src/main.rs`, 636 lines, tokio + rumq
 | Bus (publish) | `<root>/<Tier>` QoS 0 not retained (`bus::beat`), `<root>/Status` and `<root>/Tiers` retained (`bus::retain`), agent heartbeat via `apkaudio_contracts::heartbeat::heartbeat_lwt` | Published Language |
 | Bus (subscribe) | `<root>/Enable/+` retained switches written by the OS panel | Customer of the OS shell |
 | APK.plugin.SDK (`apkaudio-contracts`) | git tag `sdk-v0.5`, pinned in `Cargo.lock`; image context `SRC/` only | Conformist to Published Language, versioned |
-| OS shell (`POD.THIN/OS/Midi/heartbeat/heartbeat-clock.js`) | reads `<root>/Tiers` once its owner switches (handoff); until then the `tier_parity` test compares `tiers.json` with `OS.HEARTBEAT_TIERS` | Published Language (one table, `SRC/tiers.json`) |
+| OS shell (`POD.THIN/OS/Midi/heartbeat/heartbeat-clock.js`) | reads the retained `<root>/Tiers` for its periods | Published Language (one table, `SRC/tiers.json`) |
 | Broker-Mosquitto | `APK_MQTT_HOST=broker` (bridge) or `127.0.0.1` (`docker-compose.host.yml`); external `apk-audio-logs` volume | infrastructure |
 
 ## Scorecard
@@ -20,8 +20,8 @@ The bench metronome: one Rust daemon (`SRC/src/main.rs`, 636 lines, tokio + rumq
 |---|---|---|
 | Coupling & Cohesion | 3 | Contracts by SDK tag; the image builds from `SRC/` alone. |
 | Boundary Integrity | 3 | `rumqttc` is only in `bus.rs`; scheduling and documents are pure (`tiers.rs`). |
-| Duplication Control | 2 | `SRC/tiers.json` is the one table and is published retained; the shell still holds a copy until it reads `<root>/Tiers` (handoff), guarded by the parity test. |
-| Testing & Contracts | 3 | 18 tests incl. schema-checked roster beat, tier parity, pure scheduling; one local check `cargo test --locked`. |
+| Duplication Control | 3 | `SRC/tiers.json` is the one table, published retained and read by the shell from the bus. |
+| Testing & Contracts | 3 | 16 tests incl. schema-checked roster beat and pure scheduling; one local check `cargo test --locked`. |
 | Change management | 3 | Contract upgrades are staged by moving the SDK tag; `--locked` image build. |
 Score key: 3 meets the standard · 2 minor gaps · 1 significant gaps · 0 absent / violated.
 

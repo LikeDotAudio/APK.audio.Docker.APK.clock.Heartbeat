@@ -49,14 +49,13 @@ Root `APK.audio/System/Missions/Timer/Heartbeat` (`--root` / `APK_HEARTBEAT_ROOT
 
 ```bash
 cd SRC
-cargo test --locked           # THE check (no CI here): 18 tests, pass 2026-10-30
+cargo test --locked           # THE check (no CI here): 16 tests, pass 2026-10-30
 cargo run -- --help           # --host, --port, --root, --client-id, --on TIER, --off TIER
 docker build -f ../Docker/Dockerfile .   # the image, from SRC/ alone
 docker compose -f 'PODS/POD.THICK/CLOCK.Heartbeat/Docker/docker-compose.yml' up -d --build   # from the repo root
 ```
 
-The tests hold two contracts: the tier table matches `OS.HEARTBEAT_TIERS` in
-`POD.THIN/OS/Midi/heartbeat/heartbeat-clock.js` (found by `build.rs`, read in with `include_str!`; without an OS tree beside the crate the comparison is not built and `shell_clock_missing` passes, unless a `POD.THIN` is there), and the roster beat carries every
+The tests hold the roster contract: the beat carries every
 field `contracts/schemas/AgentHeartbeat.schema.json` requires (found by `build.rs` via `APK_CONTRACTS_DIR` or a `contracts/` above the crate — the SDK tag ships no schema files; `schema_missing` stands in standalone, and fails where a `contracts/` is there).
 
 ## Philosophy
@@ -68,7 +67,7 @@ field `contracts/schemas/AgentHeartbeat.schema.json` requires (found by `build.r
 - **Events are not retained, conclusions are.** `GO` is fire-and-forget at QoS 0; `Status`, the switches and the agent row are retained (`try_publish(..., false/true, ...)`).
 - **Say when you are dead.** The last will goes on the same `Status` topic the clock reports on, and the agent row beats so a reader can judge it stale (`set_last_will`, the roster block).
 - **Read generously, never guess.** A switch accepts the bare word, a number or the widget wrapper; an unreadable payload leaves the switch where it was (`parse_switch`).
-- **One authority per table, published.** `SRC/tiers.json` is the only tier table; the daemon publishes it retained at `<root>/Tiers`, and the shell's remaining copy is compared by a test until it reads that topic (`tier_parity`).
+- **One authority per table, published.** `SRC/tiers.json` is the only tier table; the daemon publishes it retained at `<root>/Tiers` and the OS shell reads it there — nothing restates the periods.
 - **Keep going on errors.** A broker error is logged and retried every 3 s; there is no `depends_on: broker` (`main` event loop; `Docker/docker-compose.yml`).
 
 Plans for this repo live in the house roadmap, `Documentation/🛣Roadmap/roadmap.htm` in APK.audio.

@@ -377,119 +377,13 @@ async fn main() {
     }
 }
 
-// ── The tier table is declared twice, so it is checked ───────────────────────
+// ── The tier table has one copy ──────────────────────────────────────────────
 //
-// `tiers.json` (this crate's one table) and `OS.HEARTBEAT_TIERS` in APK:OS/Midi/heartbeat/heartbeat-clock.js
-// are one table split across two languages. The daemon is the authority — it is
-// what actually beats — and the shell restates the periods so it can convert a
-// GO's edge number into a position in the hour without a round trip.
-//
-// A drifted period does not error. It plays: the kit keeps perfect time to a
-// tempo derived from the wrong period and sounds entirely correct while being
-// wrong about the hour. That is why this is a test and not a comment.
-#[cfg(test)]
-mod tier_parity {
-    use crate::tiers::{tiers, HOUR_MS};
-
-    /// The shell's copy of the table, pulled in AT COMPILE TIME so the next
-    /// move of that tree is a build-time miss rather than a panic on a full run.
-    ///
-    /// It was four `..` from `CARGO_MANIFEST_DIR` and read at run time, which
-    /// was the repository root until `APK:DOCKERS/` was introduced and the
-    /// shell was filed under `APK:audio:WebPortal/`. Four up then named
-    /// `APK:DOCKERS/APK:BareMetal`, the path resolved to nothing, and the
-    /// one test holding the two halves of this table together stopped comparing
-    /// them (PLAN-302.01, the same miss as the orchestrator's).
-    ///
-    /// build.rs finds `PODS/POD.THIN/OS/Midi/heartbeat/heartbeat-clock.js` (or
-    /// `$APK_OS_DIR/Midi/...`) and hands its path over as `APK_SHELL_CLOCK`
-    /// with `cfg(shell_clock)`. Without it -- the image's build context, a
-    /// standalone clone -- the crate still compiles and `shell_clock_missing`
-    /// below decides whether that is allowed.
-    #[cfg(shell_clock)]
-    const SHELL_CLOCK: &str = include_str!(env!("APK_SHELL_CLOCK"));
-
-    /// `OS.HEARTBEAT_TIERS` as the shell actually declares it.
-    ///
-    /// Read out of the file rather than restated here. A copy of the table in
-    /// the test would be a THIRD place for it to drift, and it would pass
-    /// while the other two disagreed — which is the exact failure this exists
-    /// to catch.
-    #[cfg(shell_clock)]
-    fn shell_tiers() -> Vec<(String, u64)> {
-        let src = SHELL_CLOCK;
-
-        let at = src
-            .find("OS.HEARTBEAT_TIERS")
-            .expect("heartbeat-clock.js no longer declares OS.HEARTBEAT_TIERS");
-        let open = src[at..].find('{').expect("OS.HEARTBEAT_TIERS is not an object literal") + at;
-        let close = src[open..].find('}').expect("unterminated OS.HEARTBEAT_TIERS literal") + open;
-
-        src[open + 1..close]
-            .lines()
-            .filter_map(|line| {
-                let line = line.trim().trim_end_matches(',');
-                if line.is_empty() || line.starts_with("//") {
-                    return None;
-                }
-                let (name, period) = line.split_once(':')?;
-                let name = name.trim().trim_matches(['\'', '"']).to_string();
-                let period: u64 = period.trim().parse().ok()?;
-                Some((name, period))
-            })
-            .collect()
-    }
-
-    /// No shell file found by build.rs. Fine where there is no OS tree to
-    /// compare with; a failure where there is one -- a `POD.THIN` beside this
-    /// crate means the checkout, and the file has moved out from under the test.
-    #[cfg(not(shell_clock))]
-    #[test]
-    fn shell_clock_missing() {
-        let manifest = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
-        if let Some(pod) = manifest.ancestors().map(|up| up.join("POD.THIN")).find(|p| p.is_dir()) {
-            panic!(
-                "{} exists but holds no OS/Midi/heartbeat/heartbeat-clock.js, so the \
-                 tier table cannot be compared. Point build.rs at it (APK_OS_DIR) or \
-                 follow the move.",
-                pod.display()
-            );
-        }
-        eprintln!("tier_parity: no PODS/POD.THIN/OS beside this crate -- shell comparison not built");
-    }
-
-    #[cfg(shell_clock)]
-    #[test]
-    fn the_shell_and_the_daemon_agree_on_every_tier() {
-        let shell = shell_tiers();
-        let daemon: Vec<(String, u64)> =
-            tiers().iter().map(|t| (t.name.clone(), t.period_ms)).collect();
-
-        assert_eq!(
-            daemon, shell,
-            "\nThe tier table has drifted between the two languages.\n\
-             \n  daemon (SRC/tiers.json):        {daemon:?}\
-             \n  shell  (OS.HEARTBEAT_TIERS):    {shell:?}\n\
-             \nThe daemon is the authority on its own periods. Correct the shell \
-             to match, not the other way round."
-        );
-    }
-
-    #[test]
-    fn every_period_divides_the_hour() {
-        // The module header states this as the reason drift is impossible:
-        // "Every period below divides 3_600_000 ms exactly". A period that does
-        // not divide the hour cannot be phase-locked to the top of it.
-        for t in tiers() {
-            assert!(
-                t.period_ms > 0 && HOUR_MS % t.period_ms == 0,
-                "tier {} has period {} ms, which does not divide the hour ({HOUR_MS} ms)",
-                t.name,
-                t.period_ms
-            );
-        }
-    }
-}
+// `SRC/tiers.json`, compiled in by tiers.rs and published retained at
+// `<root>/Tiers`. The OS shell reads that topic for its periods (it no longer
+// restates them), so the cross-repo `tier_parity` test that compared this
+// crate's table with `OS.HEARTBEAT_TIERS` is retired: there is no second copy
+// left to drift. The hour rule is tested in tiers.rs.
 
 // ── The roster document is the contract's, so it is checked against it ───────
 //
