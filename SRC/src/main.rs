@@ -27,6 +27,8 @@ use rumqttc::{AsyncClient, Event, Incoming, LastWill, MqttOptions, QoS};
 use serde_json::json;
 use apkaudio_contracts::topics::MQTT_DEFAULT_PORT;
 
+mod self_test;
+
 const HOUR_MS: u64 = 3_600_000;
 
 /// One rate the metronome can beat at.
@@ -226,6 +228,20 @@ async fn main() {
     let enable_filter = format!("{}/Enable/+", cli.root);
     let _ = client.subscribe(&enable_filter, QoS::AtLeastOnce).await;
 
+    // The self-test mailbox. No plugin runner hosts this process, so its own
+    // session answers `outgoing/selftest` and `outgoing/selftest_run` — see
+    // self_test.rs (BM-07).
+    let mut selftest_register = apkaudio_contracts::self_test::Engagement::new();
+    match self_test::inputs() {
+        Ok(inputs) => {
+            for input in inputs {
+                let _ = client.subscribe(&input, QoS::AtLeastOnce).await;
+                println!("   test   {input}");
+            }
+        }
+        Err(err) => eprintln!("⚠️  self-test inputs not subscribed: {err}"),
+    }
+
     println!("💓 apkaudio-heartbeat → {}:{}", cli.host, cli.port);
     println!("   root   {}", cli.root);
     println!("   switch {}", enable_filter);
@@ -410,6 +426,13 @@ async fn main() {
                 }
             }
             Ok(Event::Incoming(Incoming::Publish(p))) => {
+                let text = String::from_utf8_lossy(&p.payload);
+                if let Some(out) = self_test::respond(&mut selftest_register, &p.topic, &text, p.retain) {
+                    for (topic, body, retain) in out {
+                        let _ = client.try_publish(topic, QoS::AtLeastOnce, retain, body);
+                    }
+                    continue;
+                }
                 let Some(name) = p.topic.rsplit('/').next() else { continue };
                 let Some(index) = TIERS.iter().position(|t| t.name.eq_ignore_ascii_case(name)) else {
                     continue;

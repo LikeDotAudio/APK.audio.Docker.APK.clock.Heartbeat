@@ -20,6 +20,7 @@ apkaudio-heartbeat [--host H] [--port P] [--root TOPIC] [--client-id ID] [--on T
 4. **One task per tier** — sleep to the next wall-clock edge in the hour, then publish `GO:<edge-in-hour>:<unix-µs>` to `<root>/<Tier>` (QoS 0, not retained). A disabled tier awaits its `Notify` instead.
 5. **Status task** — once a second, retained JSON on `<root>/Status`: position in the hour and per-tier `periodMs`, `perHour`, `enabled`, `ticks`.
 6. **Roster** — the contract's `AgentHeartbeat` (`agent_beat`, line 147) retained at `APK.audio/System/Agents/heartbeat` every `BEAT_INTERVAL_MS`.
+7. **Self test** — `src/self_test.rs` (MODULE `heartbeat`): `self_test`/`self_test_json` through `apkaudio_contracts::self_test`, and `respond`, which the event loop calls for `…/Protocols/heartbeat/outgoing/selftest{,_run}` because no plugin runner hosts this process.
 7. **Event loop** — an `Enable/<Tier>` publish goes through `parse_switch` and flips `enabled`, waking the tier; a connection error sleeps 3 s and retries.
 
 ## Tests (`cargo test --offline` in `SRC/`, 4 pass)

@@ -30,6 +30,8 @@ Root `APK.audio/System/Missions/Timer/Heartbeat` (`--root` / `APK_HEARTBEAT_ROOT
 | `<root>/Status` | out | yes | once a second: `status`, `beat`, `sub`, `second`, `minute`, and per tier `periodMs`, `perHour`, `enabled`, `ticks`. Last will: `{"status":"offline"}` |
 | `<root>/Enable/<Tier>` | in | yes (written by the Missions panel) | a switch: `1`/`on`/`true`/`go`… or the widget engine's `{"value": …}` wrapper |
 | `APK.audio/System/Agents/heartbeat` | out | yes | the contract's `AgentHeartbeat`, every `BEAT_INTERVAL_MS` |
+| `APK.audio/System/Protocols/heartbeat/outgoing/selftest`, `…/selftest_run` | in | yes / no | the self-test inputs, answered on this session by `SRC/src/self_test.rs` (engage first, then run) |
+| `APK.audio/System/Protocols/heartbeat/incoming/selftest{,_result,_report}` | out | yes | the withdrawal, the verdict and the per-check table (`apkaudio_contracts::self_test`) |
 
 | Tier | Period | Default |
 |---|---|---|
@@ -46,7 +48,7 @@ Root `APK.audio/System/Missions/Timer/Heartbeat` (`--root` / `APK_HEARTBEAT_ROOT
 
 ```bash
 cd SRC
-cargo test --offline          # 4 tests, pass 2026-10-30
+cargo test --offline          # 11 tests, pass 2026-10-30
 cargo run -- --help           # --host, --port, --root, --client-id, --on TIER, --off TIER
 docker compose -f 'PODS/POD.THICK/CLOCK.Heartbeat/Docker/docker-compose.yml' up -d --build   # from the repo root
 ```

@@ -15,7 +15,7 @@ Container `Portal-Heartbeat`, compose project `apk-audio`, `restart: unless-stop
 
 ## Tested
 
-`cd SRC && cargo test --offline` — 4 tests. `python3 .apk.scripts/smoke.py PODS/POD.THICK/CLOCK.Heartbeat` (root) checks the repo is pushed and `Portal-Heartbeat` is running; results in [SMOKE.md](../%F0%9F%A7%A9Manual%20and%20Artifacts/SMOKE.md).
+`cd SRC && cargo test --offline` — 11 tests. `python3 .apk.scripts/smoke.py PODS/POD.THICK/CLOCK.Heartbeat` (root) checks the repo is pushed and `Portal-Heartbeat` is running; results in [SMOKE.md](../%F0%9F%A7%A9Manual%20and%20Artifacts/SMOKE.md).
 
 ## Not automated
 
