@@ -4,7 +4,7 @@
 
 ## Built
 
-`Docker/Dockerfile`, context this stack's `SRC/` (`context: ../SRC`, `SRC/.dockerignore`): a `rust:1.94-slim-bookworm` stage copies `SRC/`, runs `cargo build --release --locked` (contracts fetched from the SDK tag `sdk-v0.7` that `Cargo.lock` pins, 017faf3) and strips the binary; the `debian:bookworm-slim` runtime runs `apkaudio-heartbeat` as `65534:65534`. Image `portal-heartbeat:local`.
+`Docker/Dockerfile`, context this stack's `SRC/` (`context: ../SRC`, `SRC/.dockerignore`): a `rust:1.94-slim-bookworm` stage copies `SRC/`, runs `cargo build --release --locked` (contracts fetched from the SDK tag `sdk-v0.9` that `Cargo.lock` pins, 132cdae) and strips the binary; the `debian:bookworm-slim` runtime runs `apkaudio-heartbeat` as `65534:65534`. Image `portal-heartbeat:local`.
 
 ## Runs
 
@@ -33,3 +33,4 @@ Container `Portal-Heartbeat`, compose project `apk-audio`, `restart: unless-stop
 - **Topic tree documented** (finding 6) — README "On the bus" tables every topic incl. the new `<root>/Tiers`; not a plugin, so no `incoming/api` (kept by design: no runner hosts it, its self test answers on its own session).
 - **BM-07 self test** (from the SDK/contracts audit) — already delivered by commit 2c96257 (`src/self_test.rs`, MODULE `heartbeat`, answered on the bus); nothing further.
 - **SDK tag `sdk-v0.7`** (8e832fb → f8ef788) — `SRC/Cargo.toml` and `Cargo.lock`; 9a80545 drops the comments that still named a tier twin. Verified 2026-10-31: `cd SRC && cargo test --locked` 16 passed in the checkout, 15 in a `git archive HEAD` copy outside it (the roster-schema guard skips).
+- **SDK `sdk-v0.9`** (PLAN-3432.01) — `SRC/Cargo.toml` takes the SDK at `tag = "sdk-v0.9"`; `SRC/Cargo.lock` re-resolved minimally against GitHub. Verified 2026-10-31: the tree alone (`git archive`, no `.cargo` patch) against GitHub, `cargo test --workspace --locked` in `SRC` — 15 pass; one `apkaudio-contracts` in the lock.
