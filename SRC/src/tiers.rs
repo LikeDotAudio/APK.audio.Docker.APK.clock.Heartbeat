@@ -6,8 +6,7 @@
 //! compiled in here and published retained at `<root>/Tiers` (see bus.rs), so
 //! the shell can take the periods from the daemon that beats them. It was a
 //! Rust `const` beside a hand-kept JavaScript twin (`OS.HEARTBEAT_TIERS`); the
-//! parity test in main.rs still holds the twin until the shell reads the
-//! retained table.
+//! shell now reads the retained table, so there is no twin left.
 //!
 //! Everything below is a pure function of its arguments, so the scheduling and
 //! the status document are tested without a broker (audit 2026-10-30 #5).

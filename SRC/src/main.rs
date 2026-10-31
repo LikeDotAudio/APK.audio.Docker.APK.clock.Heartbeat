@@ -396,8 +396,7 @@ async fn main() {
 //
 // So the assertion is against `contracts/schemas/AgentHeartbeat.schema.json`,
 // READ OFF DISK. A required-field list restated here would be a third copy and
-// would pass while the other two disagreed, which is the same argument the tier
-// parity test above makes.
+// would pass while the other two disagreed.
 #[cfg(test)]
 mod agent_roster {
     use super::{agent_beat, AGENT_NAME};
