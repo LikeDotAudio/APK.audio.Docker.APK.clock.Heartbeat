@@ -67,13 +67,10 @@ fn landing_spots() -> Result<(), String> {
     Ok(())
 }
 
+/// The compiled-in tiers.json, re-read through the same parser the daemon
+/// uses: it refuses a period that does not divide the hour.
 fn tiers_divide_the_hour() -> Result<(), String> {
-    for t in crate::TIERS {
-        if t.period_ms == 0 || crate::HOUR_MS % t.period_ms != 0 {
-            return Err(format!("{} ({} ms) does not divide the hour", t.name, t.period_ms));
-        }
-    }
-    Ok(())
+    crate::tiers::parse_table(include_str!("../tiers.json")).map(|_| ())
 }
 
 /// What a publish on one of the two inputs puts on the bus; `None` when the

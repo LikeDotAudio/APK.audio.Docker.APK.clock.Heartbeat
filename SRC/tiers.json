@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "about": "The metronome's tier table: THE one copy. apkaudio-heartbeat compiles it in (src/tiers.rs) and publishes it retained at <root>/Tiers, so a reader takes the periods from the daemon that beats them instead of restating them. Every periodMs must divide 3600000 (the hour) — `cargo test` refuses one that does not. Fast tiers default off: 1 kHz of traffic is a thing to opt into.",
+  "tiers": [
+    { "name": "Milli",  "periodMs": 1,       "defaultOn": false, "meaning": "1/1000 second" },
+    { "name": "Centi",  "periodMs": 10,      "defaultOn": false, "meaning": "1/100 second" },
+    { "name": "Frame",  "periodMs": 36,      "defaultOn": false, "meaning": "1/1000 beat — 1/100000 hour",
+      "why": "27.8 Hz, the ballistic-needle tier (PLAN-18.09): fast enough to read as motion, slow enough that a 120 Hz panel is not doing four times the work nobody can see. A tenth of Sub; off by default so a local meter never depends on this daemon running." },
+    { "name": "Sub",    "periodMs": 360,     "defaultOn": true,  "meaning": "1/100 beat — 1/10000 hour" },
+    { "name": "Second", "periodMs": 1000,    "defaultOn": true,  "meaning": "1 second" },
+    { "name": "Beat",   "periodMs": 36000,   "defaultOn": true,  "meaning": "1/100 hour" },
+    { "name": "Minute", "periodMs": 60000,   "defaultOn": true,  "meaning": "1 minute" },
+    { "name": "Hour",   "periodMs": 3600000, "defaultOn": true,  "meaning": "1 hour" }
+  ]
+}

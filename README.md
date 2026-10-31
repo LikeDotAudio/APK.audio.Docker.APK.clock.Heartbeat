@@ -10,8 +10,8 @@ the top of the hour. It is the Missions "Timer"; the OS drum kit (`POD.THIN/OS/M
 | | |
 |---|---|
 | **Recipe** | `Docker/Dockerfile`, `Docker/docker-compose.yml`, `Docker/docker-compose.host.yml` (host-networking overlay) |
-| **Source** | `SRC/` (this repository — https://github.com/LikeDotAudio/APK.audio.Docker.APK.clock.Heartbeat.git) — the `apkaudio-heartbeat` crate, one file (`SRC/src/main.rs`), its own empty `[workspace]`, plus `apkaudio-contracts` from `NODE.BareMetal/SRC/contracts/rust` |
-| **Build context** | repo root — trimmed by `<repo>/.dockerignore`, the one ignore file both compose's BuildKit and a plain `docker build` read |
+| **Source** | `SRC/` (this repository — https://github.com/LikeDotAudio/APK.audio.Docker.APK.clock.Heartbeat.git) — the `apkaudio-heartbeat` crate (`main.rs` schedules, `tiers.rs` + `SRC/tiers.json` the one tier table, `bus.rs` the MQTT edge, `self_test.rs`), its own empty `[workspace]`, `apkaudio-contracts` from the APK.plugin.SDK git tag `sdk-v0.5` |
+| **Build context** | this stack's `SRC/` alone (`context: ../SRC`), trimmed by `SRC/.dockerignore`; `cargo build --release --locked` |
 | **Talks to** | the broker only (`broker:1883` on `apk-audio_default`; `127.0.0.1:1883` under the host overlay, with `APK_MQTT_USERNAME` / `APK_MQTT_PASSWORD` from the shell) |
 | **Publishes** | no ports. Logs to the external `apk-audio-logs` volume at `/logs/Portal-Heartbeat`. Runs as `nobody` (`USER 65534:65534`) |
 
@@ -28,6 +28,7 @@ Root `APK.audio/System/Missions/Timer/Heartbeat` (`--root` / `APK_HEARTBEAT_ROOT
 |---|---|---|---|
 | `<root>/<Tier>` | out | no | `GO:<edge-in-hour>:<unix-µs>` on every edge |
 | `<root>/Status` | out | yes | once a second: `status`, `beat`, `sub`, `second`, `minute`, and per tier `periodMs`, `perHour`, `enabled`, `ticks`. Last will: `{"status":"offline"}` |
+| `<root>/Tiers` | out | yes | the tier table from `SRC/tiers.json` (`version`, `hourMs`, `tiers[]` of `name`, `periodMs`, `perHour`, `defaultOn`, `meaning`), restated on every connect — read the periods here instead of restating them |
 | `<root>/Enable/<Tier>` | in | yes (written by the Missions panel) | a switch: `1`/`on`/`true`/`go`… or the widget engine's `{"value": …}` wrapper |
 | `APK.audio/System/Agents/heartbeat` | out | yes | the contract's `AgentHeartbeat`, every `BEAT_INTERVAL_MS` |
 | `APK.audio/System/Protocols/heartbeat/outgoing/selftest`, `…/selftest_run` | in | yes / no | the self-test inputs, answered on this session by `SRC/src/self_test.rs` (engage first, then run) |
@@ -48,25 +49,26 @@ Root `APK.audio/System/Missions/Timer/Heartbeat` (`--root` / `APK_HEARTBEAT_ROOT
 
 ```bash
 cd SRC
-cargo test --offline          # 11 tests, pass 2026-10-30
+cargo test --locked           # THE check (no CI here): 18 tests, pass 2026-10-30
 cargo run -- --help           # --host, --port, --root, --client-id, --on TIER, --off TIER
+docker build -f ../Docker/Dockerfile .   # the image, from SRC/ alone
 docker compose -f 'PODS/POD.THICK/CLOCK.Heartbeat/Docker/docker-compose.yml' up -d --build   # from the repo root
 ```
 
 The tests hold two contracts: the tier table matches `OS.HEARTBEAT_TIERS` in
 `POD.THIN/OS/Midi/heartbeat/heartbeat-clock.js` (found by `build.rs`, read in with `include_str!`; without an OS tree beside the crate the comparison is not built and `shell_clock_missing` passes, unless a `POD.THIN` is there), and the roster beat carries every
-field `contracts/schemas/AgentHeartbeat.schema.json` requires.
+field `contracts/schemas/AgentHeartbeat.schema.json` requires (found by `build.rs` via `APK_CONTRACTS_DIR` or a `contracts/` above the crate — the SDK tag ships no schema files; `schema_missing` stands in standalone, and fails where a `contracts/` is there).
 
 ## Philosophy
 
 - **A clock is a process, not a tab.** The pulse lives in a scheduled Rust process because a throttled browser `setInterval` "is not a clock, it is a suggestion"; the GUI only flips switches (`SRC/src/main.rs`, module doc).
 - **Its own lifetime.** Its own container, not a thread in the orchestrator, so a panel rebuild that restarts the orchestrator does not stop the clock (`Docker/docker-compose.yml`, header) — the Dockers doctrine's "a container is a lifetime".
-- **No drift by construction.** Every period divides 3 600 000 ms and each deadline is recomputed from the wall clock, never accumulated, so every tier fires on the same edge at :00:00 (`TIERS`, the tier loop; `every_period_divides_the_hour`).
+- **No drift by construction.** Every period divides 3 600 000 ms and each deadline is recomputed from the wall clock, never accumulated, so every tier fires on the same edge at :00:00 (`SRC/tiers.json` refused by `tiers::parse_table` when a period does not divide the hour; `tiers::next_edge`).
 - **Opt in to load.** The fast tiers are off by default and an off tier sleeps until switched on rather than waking every edge (`default_on`, `wake: Notify`; PLAN-3319.01).
 - **Events are not retained, conclusions are.** `GO` is fire-and-forget at QoS 0; `Status`, the switches and the agent row are retained (`try_publish(..., false/true, ...)`).
 - **Say when you are dead.** The last will goes on the same `Status` topic the clock reports on, and the agent row beats so a reader can judge it stale (`set_last_will`, the roster block).
 - **Read generously, never guess.** A switch accepts the bare word, a number or the widget wrapper; an unreadable payload leaves the switch where it was (`parse_switch`).
-- **One authority per table, checked.** The daemon owns the tier periods; the shell's copy is compared by a test rather than trusted (`tier_parity`).
+- **One authority per table, published.** `SRC/tiers.json` is the only tier table; the daemon publishes it retained at `<root>/Tiers`, and the shell's remaining copy is compared by a test until it reads that topic (`tier_parity`).
 - **Keep going on errors.** A broker error is logged and retried every 3 s; there is no `depends_on: broker` (`main` event loop; `Docker/docker-compose.yml`).
 
 Plans for this repo live in the house roadmap, `Documentation/🛣Roadmap/roadmap.htm` in APK.audio.

@@ -1,13 +1,13 @@
 # APK.audio — heartbeat image: apkaudio-heartbeat and nothing else.
 #   docker compose -f 'PODS/POD.THICK/CLOCK.Heartbeat/Docker/docker-compose.yml' build
-# ⚠️ The build context is the REPO ROOT (`context: ../../../..` from this
-#    stack's compose file), because the crate's one path dependency,
-#    apkaudio-contracts, lives at <repo>/contracts — outside the node. Every COPY
-#    below is repo-root-relative, and the ignore list that trims that context is
-#    <repo>/.dockerignore — the one file BOTH builders read. Compose builds with
-#    the daemon's BuildKit here and would also take a `Dockerfile.dockerignore`
-#    beside this file, but a plain `docker build` (no buildx installed) is the
-#    legacy builder, which reads `<context>/.dockerignore` only.
+#   docker build -f PODS/POD.THICK/CLOCK.Heartbeat/Docker/Dockerfile PODS/POD.THICK/CLOCK.Heartbeat/SRC
+# THE BUILD CONTEXT IS THIS STACK'S SRC/ AND NOTHING ELSE (`context: ../SRC`
+# from this stack's compose file). apkaudio-contracts comes from the
+# APK.plugin.SDK git tag named in SRC/Cargo.toml, so nothing outside SRC/ is
+# copied: no repo-root context, no contracts/ COPY, no symlink to chase. Until
+# 2026-10-30 the context was the checkout root and the crate reached contracts
+# through NODE.BareMetal's `SRC/contracts` symlink (audit #1). The ignore list is
+# SRC/.dockerignore (target/ stays out).
 #
 # ITS OWN STACK, NOT A SERVICE OF THE WEBPORTAL: every container gets a repo
 # at the pod root, recipe in Docker/ and source in SRC/ — the crate left
@@ -21,11 +21,8 @@
 #
 # OUT OF THE WORKSPACE, ON PURPOSE. SRC/Cargo.toml carries an empty
 # `[workspace]`, so cargo builds it standalone and never loads Core's members'
-# manifests — which is what would drag the plugins, the Softapps DataMigration
-# crate and pyo3 back into the context. SRC/Cargo.lock began as a copy of Core's,
-# so every version is the one Core already resolved; cargo prunes the entries
-# this crate does not use (which is also why there is no --locked: the pruning
-# is a lockfile edit).
+# manifests. --locked: the image builds the resolution SRC/Cargo.lock names —
+# the one `cargo test --locked` passed — or fails saying so (audit #3).
 
 # ---------- build ----------
 FROM rust:1.94-slim-bookworm AS build
@@ -36,17 +33,12 @@ WORKDIR /src
 # `:` is the separator (see the note in NODE.BareMetal's Dockerfile).
 ENV CARGO_TARGET_DIR=/src/target
 
-# THE DESTINATIONS MIRROR THE CHECKOUT, so the manifest builds unedited: it
-# reaches contracts as `../../NODE.BareMetal/SRC/contracts/rust` from SRC/. In a
-# checkout that is a SYMLINK to <repo>/contracts, which COPY would carry as a
-# link pointing out of the image, so the real directories are copied to the
-# place the link names. contracts/tokens rides along because tokens.rs compiles
-# brand.json in with include_str!. The lockfile is SRC/'s own and comes with it.
-COPY ["contracts/rust",   "./PODS/POD.THICK/NODE.BareMetal/SRC/contracts/rust"]
-COPY ["contracts/tokens", "./PODS/POD.THICK/NODE.BareMetal/SRC/contracts/tokens"]
-COPY ["PODS/POD.THICK/CLOCK.Heartbeat/SRC", "./PODS/POD.THICK/CLOCK.Heartbeat/SRC"]
+# The manifest, the lock, build.rs, tiers.json and src/ — the whole of SRC/.
+# build.rs looks for the OS shell and contracts/schemas only for the tests;
+# neither is here, and a release build reads neither.
+COPY . ./
 
-RUN cargo build --release --manifest-path "PODS/POD.THICK/CLOCK.Heartbeat/SRC/Cargo.toml" \
+RUN cargo build --release --locked \
     && strip /src/target/release/apkaudio-heartbeat
 
 # ---------- runtime ----------

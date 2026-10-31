@@ -23,46 +23,18 @@ use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use clap::Parser;
-use rumqttc::{AsyncClient, Event, Incoming, LastWill, MqttOptions, QoS};
-use serde_json::json;
+use rumqttc::{Event, Incoming};
 use apkaudio_contracts::topics::MQTT_DEFAULT_PORT;
 
+mod bus;
 mod self_test;
+mod tiers;
 
-const HOUR_MS: u64 = 3_600_000;
-
-/// One rate the metronome can beat at.
-///
-/// `period_ms` must divide HOUR_MS. `default_on` is deliberately false for the
-/// two fast tiers: 1 kHz of retained-nothing traffic is a fine thing to opt
-/// into and a rude thing to inflict on a broker nobody asked.
-struct Tier {
-    name: &'static str,
-    period_ms: u64,
-    default_on: bool,
-    /// What this tier *is*, published in the status block so the switch panel
-    /// can explain itself without the wording being duplicated in the layout.
-    meaning: &'static str,
-}
-
-const TIERS: &[Tier] = &[
-    Tier { name: "Milli",  period_ms: 1,       default_on: false, meaning: "1/1000 second" },
-    Tier { name: "Centi",  period_ms: 10,      default_on: false, meaning: "1/100 second" },
-    // 27.8 Hz — the ballistic-needle tier (PLAN-18.09). The table had a hole
-    // between Centi (100 Hz) and Sub (2.8 Hz) which is exactly the range a
-    // meter wants: fast enough to read as motion, slow enough that a 120 Hz
-    // panel is not doing four times the work nobody can see. 36 ms is a tenth
-    // of Sub and divides the hour 100_000 times, so it phase-locks like the
-    // rest. OFF by default: it exists so a display has a canonical period to
-    // cap itself against, and a local meter must not depend on this daemon
-    // running — nothing publishes it until a bench asks for it.
-    Tier { name: "Frame",  period_ms: 36,      default_on: false, meaning: "1/1000 beat — 1/100000 hour" },
-    Tier { name: "Sub",    period_ms: 360,     default_on: true,  meaning: "1/100 beat — 1/10000 hour" },
-    Tier { name: "Second", period_ms: 1_000,   default_on: true,  meaning: "1 second" },
-    Tier { name: "Beat",   period_ms: 36_000,  default_on: true,  meaning: "1/100 hour" },
-    Tier { name: "Minute", period_ms: 60_000,  default_on: true,  meaning: "1 minute" },
-    Tier { name: "Hour",   period_ms: HOUR_MS, default_on: true,  meaning: "1 hour" },
-];
+// The tier table is DATA, `SRC/tiers.json`, the one copy (audit 2026-10-30 #2):
+// tiers.rs compiles it in and checks every period divides the hour; bus.rs
+// publishes it retained at `<root>/Tiers` so a reader takes the periods from
+// here instead of restating them.
+use tiers::{tiers, Tier};
 
 #[derive(Parser, Debug)]
 #[command(name = "apkaudio-heartbeat", about = "The bench metronome: GO on every tier of the hour.")]
@@ -184,16 +156,17 @@ struct TierState {
 #[tokio::main(flavor = "multi_thread", worker_threads = 2)]
 async fn main() {
     let cli = Cli::parse();
+    let table: &'static [Tier] = tiers();
 
     let states: Arc<Vec<TierState>> = Arc::new(
-        TIERS
+        table
             .iter()
             .map(|t| {
                 let mut on = t.default_on;
-                if cli.on.iter().any(|n| n.eq_ignore_ascii_case(t.name)) {
+                if cli.on.iter().any(|n| n.eq_ignore_ascii_case(&t.name)) {
                     on = true;
                 }
-                if cli.off.iter().any(|n| n.eq_ignore_ascii_case(t.name)) {
+                if cli.off.iter().any(|n| n.eq_ignore_ascii_case(&t.name)) {
                     on = false;
                 }
                 TierState { enabled: AtomicBool::new(on), ticks: AtomicU64::new(0), wake: tokio::sync::Notify::new() }
@@ -201,32 +174,13 @@ async fn main() {
             .collect(),
     );
 
-    let status_topic = format!("{}/Status", cli.root);
-
-    let mut opts = MqttOptions::new(cli.client_id.clone(), cli.host.clone(), cli.port);
-    opts.set_keep_alive(Duration::from_secs(15));
-    if let Some((username, password)) = apkaudio_contracts::broker_auth::credentials() {
-        opts.set_credentials(username, password);
-    }
-    // The fast tiers can queue faster than a stalled socket drains. A deep
-    // channel absorbs a hiccup; anything longer than a hiccup and dropping
-    // beats is the correct answer, because a late GO is worse than no GO.
-    opts.set_max_packet_size(16 * 1024, 16 * 1024);
-    // A metronome that has stopped must say so on the same topic it says it is
-    // running on, or a subscriber has no way to tell "no beat yet" from "dead".
-    opts.set_last_will(LastWill::new(
-        status_topic.clone(),
-        json!({ "status": "offline", "root": cli.root }).to_string(),
-        QoS::AtLeastOnce,
-        true,
-    ));
-
-    let (client, mut eventloop) = AsyncClient::new(opts, 4096);
+    let topics = bus::Topics::new(&cli.root);
+    let (client, mut eventloop) = bus::connect(&cli.client_id, &cli.host, cli.port, &topics);
 
     // The switch panel writes here, retained, so a metronome that restarts
     // comes back beating exactly the tiers the bench last asked for.
-    let enable_filter = format!("{}/Enable/+", cli.root);
-    let _ = client.subscribe(&enable_filter, QoS::AtLeastOnce).await;
+    let enable_filter = topics.enable_filter();
+    bus::subscribe(&client, &enable_filter).await;
 
     // The self-test mailbox. No plugin runner hosts this process, so its own
     // session answers `outgoing/selftest` and `outgoing/selftest_run` — see
@@ -235,7 +189,7 @@ async fn main() {
     match self_test::inputs() {
         Ok(inputs) => {
             for input in inputs {
-                let _ = client.subscribe(&input, QoS::AtLeastOnce).await;
+                bus::subscribe(&client, &input).await;
                 println!("   test   {input}");
             }
         }
@@ -243,26 +197,27 @@ async fn main() {
     }
 
     println!("💓 apkaudio-heartbeat → {}:{}", cli.host, cli.port);
-    println!("   root   {}", cli.root);
+    println!("   root   {}", topics.root);
     println!("   switch {}", enable_filter);
-    for (i, t) in TIERS.iter().enumerate() {
+    println!("   table  {}", topics.table());
+    for (i, t) in table.iter().enumerate() {
         println!(
             "   • {:<6} {:>7} ms  {:>9}/hour  {:<3} — {}",
             t.name,
             t.period_ms,
-            HOUR_MS / t.period_ms,
+            tiers::HOUR_MS / t.period_ms,
             if states[i].enabled.load(Ordering::Relaxed) { "ON" } else { "off" },
             t.meaning
         );
     }
 
     // One task per tier. Each recomputes its next deadline from the wall clock
-    // every iteration, so a task that oversleeps rejoins the grid on the next
-    // edge instead of dragging every later beat behind it.
-    for (index, tier) in TIERS.iter().enumerate() {
+    // every iteration (`tiers::next_edge`), so a task that oversleeps rejoins
+    // the grid on the next edge instead of dragging every later beat behind it.
+    for (index, tier) in table.iter().enumerate() {
         let client = client.clone();
         let states = Arc::clone(&states);
-        let topic = format!("{}/{}", cli.root, tier.name);
+        let topic = topics.tier(&tier.name);
         let period = tier.period_ms;
         tokio::spawn(async move {
             loop {
@@ -279,27 +234,16 @@ async fn main() {
                     continue;
                 }
                 let now = unix_ms();
-                let hour_start = now - (now % HOUR_MS);
-                let elapsed = now - hour_start;
-                // The next edge strictly after now; `+ 1` keeps a wakeup that
-                // lands exactly on an edge from firing that edge twice.
-                let next_index = (elapsed / period) + 1;
-                let deadline = hour_start + next_index * period;
+                let (deadline, edge) = tiers::next_edge(now, period);
                 tokio::time::sleep(Duration::from_millis(deadline.saturating_sub(now))).await;
 
                 if !states[index].enabled.load(Ordering::Relaxed) {
                     continue;
                 }
                 states[index].ticks.fetch_add(1, Ordering::Relaxed);
-
-                // `GO:<edge>:<unix_micros>` — the edge number within the hour,
-                // and the instant it was stamped. Both numbers matter: the edge
-                // is what a listener syncs to, the stamp is how it measures how
-                // late the bus delivered it. Not retained: a GO is an event,
-                // and a retained GO would fire every late joiner at once.
-                let edge = next_index % (HOUR_MS / period);
-                let payload = format!("GO:{}:{}", edge, unix_us());
-                let _ = client.try_publish(topic.clone(), QoS::AtMostOnce, false, payload);
+                // The edge is what a listener syncs to, the stamp is how it
+                // measures how late the bus delivered it.
+                bus::beat(&client, &topic, tiers::go_payload(edge, unix_us()));
             }
         });
     }
@@ -310,43 +254,16 @@ async fn main() {
     {
         let client = client.clone();
         let states = Arc::clone(&states);
-        let root = cli.root.clone();
-        let status_topic = status_topic.clone();
+        let topics = topics.clone();
         tokio::spawn(async move {
             loop {
-                let now = unix_ms();
-                let hour_start = now - (now % HOUR_MS);
-                let elapsed = now - hour_start;
-                tokio::time::sleep(Duration::from_millis(1000 - (elapsed % 1000))).await;
-
-                let now = unix_ms();
-                let elapsed = now - (now - (now % HOUR_MS));
-                let mut tiers = serde_json::Map::new();
-                for (i, t) in TIERS.iter().enumerate() {
-                    tiers.insert(
-                        t.name.to_string(),
-                        json!({
-                            "periodMs": t.period_ms,
-                            "perHour": HOUR_MS / t.period_ms,
-                            "meaning": t.meaning,
-                            "enabled": states[i].enabled.load(Ordering::Relaxed),
-                            "ticks": states[i].ticks.load(Ordering::Relaxed),
-                        }),
-                    );
-                }
-                let payload = json!({
-                    "status": "online",
-                    "root": root,
-                    "unixMs": now,
-                    // Where the hour is, in the units the mission is built on.
-                    "beat": elapsed / 36_000,
-                    "sub": (elapsed % 36_000) / 360,
-                    "second": elapsed / 1000 % 60,
-                    "minute": elapsed / 60_000,
-                    "tiers": tiers,
-                });
-                let _ = client
-                    .try_publish(status_topic.clone(), QoS::AtLeastOnce, true, payload.to_string());
+                tokio::time::sleep(Duration::from_millis(tiers::until_next_second(unix_ms()))).await;
+                let live: Vec<(bool, u64)> = states
+                    .iter()
+                    .map(|s| (s.enabled.load(Ordering::Relaxed), s.ticks.load(Ordering::Relaxed)))
+                    .collect();
+                let doc = tiers::status_doc(&topics.root, unix_ms(), table, &live);
+                bus::retain(&client, &topics.status(), doc.to_string());
             }
         });
     }
@@ -399,7 +316,7 @@ async fn main() {
                             // reports. Beating at it anyway is deliberate: the
                             // next beat after a reconnect is what tells the bus
                             // this agent came back.
-                            let _ = client.try_publish(topic.clone(), QoS::AtLeastOnce, true, bytes);
+                            bus::retain(&client, &topic, bytes);
                         }
                         tokio::time::sleep(interval).await;
                     }
@@ -420,6 +337,9 @@ async fn main() {
     loop {
         match eventloop.poll().await {
             Ok(Event::Incoming(Incoming::ConnAck(_))) => {
+                // The table is restated on every connect: it is retained, and a
+                // broker that restarted without persistence has forgotten it.
+                bus::retain(&client, &topics.table(), tiers::table_doc(table).to_string());
                 if !announced {
                     println!("📡 connected");
                     announced = true;
@@ -429,12 +349,12 @@ async fn main() {
                 let text = String::from_utf8_lossy(&p.payload);
                 if let Some(out) = self_test::respond(&mut selftest_register, &p.topic, &text, p.retain) {
                     for (topic, body, retain) in out {
-                        let _ = client.try_publish(topic, QoS::AtLeastOnce, retain, body);
+                        bus::answer(&client, topic, body, retain);
                     }
                     continue;
                 }
                 let Some(name) = p.topic.rsplit('/').next() else { continue };
-                let Some(index) = TIERS.iter().position(|t| t.name.eq_ignore_ascii_case(name)) else {
+                let Some(index) = tiers::index_of(table, name) else {
                     continue;
                 };
                 if let Some(on) = parse_switch(&p.payload) {
@@ -443,7 +363,7 @@ async fn main() {
                         states[index].wake.notify_one();
                     }
                     if was != on {
-                        println!("🎛️  {} → {}", TIERS[index].name, if on { "ON" } else { "off" });
+                        println!("🎛️  {} → {}", table[index].name, if on { "ON" } else { "off" });
                     }
                 }
             }
@@ -459,7 +379,7 @@ async fn main() {
 
 // ── The tier table is declared twice, so it is checked ───────────────────────
 //
-// `TIERS` above and `OS.HEARTBEAT_TIERS` in APK:OS/Midi/heartbeat/heartbeat-clock.js
+// `tiers.json` (this crate's one table) and `OS.HEARTBEAT_TIERS` in APK:OS/Midi/heartbeat/heartbeat-clock.js
 // are one table split across two languages. The daemon is the authority — it is
 // what actually beats — and the shell restates the periods so it can convert a
 // GO's edge number into a position in the hour without a round trip.
@@ -469,7 +389,7 @@ async fn main() {
 // wrong about the hour. That is why this is a test and not a comment.
 #[cfg(test)]
 mod tier_parity {
-    use super::{HOUR_MS, TIERS};
+    use crate::tiers::{tiers, HOUR_MS};
 
     /// The shell's copy of the table, pulled in AT COMPILE TIME so the next
     /// move of that tree is a build-time miss rather than a panic on a full run.
@@ -543,12 +463,12 @@ mod tier_parity {
     fn the_shell_and_the_daemon_agree_on_every_tier() {
         let shell = shell_tiers();
         let daemon: Vec<(String, u64)> =
-            TIERS.iter().map(|t| (t.name.to_string(), t.period_ms)).collect();
+            tiers().iter().map(|t| (t.name.clone(), t.period_ms)).collect();
 
         assert_eq!(
             daemon, shell,
             "\nThe tier table has drifted between the two languages.\n\
-             \n  daemon (TIERS, main.rs):        {daemon:?}\
+             \n  daemon (SRC/tiers.json):        {daemon:?}\
              \n  shell  (OS.HEARTBEAT_TIERS):    {shell:?}\n\
              \nThe daemon is the authority on its own periods. Correct the shell \
              to match, not the other way round."
@@ -560,7 +480,7 @@ mod tier_parity {
         // The module header states this as the reason drift is impossible:
         // "Every period below divides 3_600_000 ms exactly". A period that does
         // not divide the hour cannot be phase-locked to the top of it.
-        for t in TIERS {
+        for t in tiers() {
             assert!(
                 t.period_ms > 0 && HOUR_MS % t.period_ms == 0,
                 "tier {} has period {} ms, which does not divide the hour ({HOUR_MS} ms)",
@@ -588,11 +508,13 @@ mod tier_parity {
 mod agent_roster {
     use super::{agent_beat, AGENT_NAME};
 
-    const SCHEMA: &str = concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../../../contracts/schemas/AgentHeartbeat.schema.json"
-    );
+    /// Found by build.rs (`APK_CONTRACTS_DIR`, else `contracts/` above the
+    /// crate). The SDK tag ships no schema files, so a standalone clone has none
+    /// to read — `schema_missing` below decides whether that is allowed.
+    #[cfg(contracts_schema)]
+    const SCHEMA: &str = env!("APK_AGENT_SCHEMA");
 
+    #[cfg(contracts_schema)]
     fn schema() -> serde_json::Value {
         let src = std::fs::read_to_string(SCHEMA).unwrap_or_else(|e| {
             panic!(
@@ -604,6 +526,19 @@ mod agent_roster {
         serde_json::from_str(&src).expect("AgentHeartbeat.schema.json is not JSON")
     }
 
+    /// No schema found. Fine in a standalone clone; a failure in the checkout,
+    /// where a `contracts/` sits above the crate and the file has moved.
+    #[cfg(not(contracts_schema))]
+    #[test]
+    fn schema_missing() {
+        let manifest = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        if let Some(c) = manifest.ancestors().map(|up| up.join("contracts")).find(|p| p.is_dir()) {
+            panic!("{} exists but holds no schemas/AgentHeartbeat.schema.json; set APK_CONTRACTS_DIR or follow the move.", c.display());
+        }
+        eprintln!("agent_roster: no contracts/ above this crate -- schema comparison not built");
+    }
+
+    #[cfg(contracts_schema)]
     #[test]
     fn the_published_beat_carries_every_required_field() {
         let (_, beat) = agent_beat("2026-09-02T12:00:00.000Z").expect("agent_beat refused");
@@ -627,6 +562,7 @@ mod agent_roster {
         }
     }
 
+    #[cfg(contracts_schema)]
     #[test]
     fn status_and_agent_are_values_the_schema_admits() {
         let (topic, beat) = agent_beat("2026-09-02T12:00:00.000Z").expect("agent_beat refused");

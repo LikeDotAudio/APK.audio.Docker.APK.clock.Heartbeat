@@ -2,9 +2,9 @@
 #     docker compose -f 'PODS/POD.THICK/CLOCK.Heartbeat/Docker/docker-compose.yml' up -d --build
 # Normally started WITH the portal broker, which includes this file:
 #     docker compose -f 'PODS/POD.databus/DATABUS.Broker.MQTT/Docker/docker-compose.portal-broker.yml' up -d
-# PATHS: this file is four rungs below the repo root (PODS/POD.THICK/
-# CLOCK.Heartbeat/Docker/), and the crate it builds reaches <repo>/contracts, so `../../../..` is
-# the context. Relative paths resolve against THIS file's directory.
+# PATHS: the build context is this stack's own SRC/ (`../SRC`); the crate takes
+# apkaudio-contracts from the SDK git tag, so nothing above the stack is read.
+# Relative paths resolve against THIS file's directory.
 #
 # Its own service and not a thread inside the orchestrator, because the
 # orchestrator restarts whenever a panel rebuild goes wrong and a clock that
@@ -23,8 +23,8 @@ name: apk-audio
 services:
   heartbeat:
     build:
-      context: "../../../.."
-      dockerfile: "PODS/POD.THICK/CLOCK.Heartbeat/Docker/Dockerfile"   # relative to the context
+      context: "../SRC"
+      dockerfile: "../Docker/Dockerfile"   # relative to the context
     image: portal-heartbeat:local
     container_name: Portal-Heartbeat
     restart: unless-stopped

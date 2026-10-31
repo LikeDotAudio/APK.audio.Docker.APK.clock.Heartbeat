@@ -3,9 +3,7 @@ name = "apkaudio-heartbeat"
 version = "0.1.0"
 edition = "2021"
 
-# The metronome of the bench. Every dependency here is already in the Core
-# workspace's Cargo.lock (the orchestrator uses all four), so this crate adds
-# no new download and builds offline like the rest of the backend.
+# The metronome of the bench.
 #
 # ITS OWN WORKSPACE. It left Core's member list when it became its own stack
 # (APK:clock:Heartbeat), and cargo refuses a member that is not hierarchically
@@ -15,8 +13,13 @@ edition = "2021"
 [workspace]
 
 [dependencies]
-# The same lexical spelling Core, komand and the plugin workspace use.
-apkaudio-contracts = { path = "../../NODE.BareMetal/SRC/contracts/rust" }
+# FROM THE SDK TAG, LIKE THE PLUGINS (audit 2026-10-30 #1). It was a path
+# through NODE.BareMetal's `SRC/contracts` symlink, so a standalone clone did
+# not build and the image needed the whole checkout as its context. On the tag
+# a contracts change reaches this crate only when the tag is moved here — a
+# staged upgrade — and `docker build` needs nothing but SRC/. Cargo.lock
+# records the tag's commit; build with --locked.
+apkaudio-contracts = { git = "https://github.com/LikeDotAudio/APK.plugin.SDK", tag = "sdk-v0.5" }
 tokio = { version = "1.36", features = ["full"] }
 rumqttc = "0.24"
 serde_json = { version = "1.0", features = ["preserve_order"] }
