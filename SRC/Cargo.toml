@@ -19,7 +19,7 @@ edition = "2021"
 # a contracts change reaches this crate only when the tag is moved here — a
 # staged upgrade — and `docker build` needs nothing but SRC/. Cargo.lock
 # records the tag's commit; build with --locked.
-apkaudio-contracts = { git = "https://github.com/LikeDotAudio/APK.plugin.SDK", tag = "sdk-v2.0" }
+apkaudio-contracts = { git = "https://github.com/LikeDotAudio/APK.plugin.SDK", tag = "sdk-v2.1" }
 tokio = { version = "1.36", features = ["full"] }
 rumqttc = "0.24"
 serde_json = { version = "1.0", features = ["preserve_order"] }
