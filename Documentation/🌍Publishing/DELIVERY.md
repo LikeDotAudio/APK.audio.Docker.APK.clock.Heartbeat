@@ -35,5 +35,11 @@ Container `Portal-Heartbeat`, compose project `apk-audio`, `restart: unless-stop
 - **SDK tag `sdk-v0.7`** (8e832fb → f8ef788) — `SRC/Cargo.toml` and `Cargo.lock`; 9a80545 drops the comments that still named a tier twin. Verified 2026-10-31: `cd SRC && cargo test --locked` 16 passed in the checkout, 15 in a `git archive HEAD` copy outside it (the roster-schema guard skips).
 - **SDK `sdk-v0.9`** (PLAN-3432.01) — `SRC/Cargo.toml` takes the SDK at `tag = "sdk-v0.9"`; `SRC/Cargo.lock` re-resolved minimally against GitHub. Verified 2026-10-31: the tree alone (`git archive`, no `.cargo` patch) against GitHub, `cargo test --workspace --locked` in `SRC` — 15 pass; one `apkaudio-contracts` in the lock.
 
+## Delivered 2026-11-11 – 2026-11-12
+
+From this repository's own commits (the commit message is the record):
+
+- pin sdk-v2.4 (ROAD-3731: contracts 2.4.0 published) (`0abddb5`)
+
 ## Releases
 - **Released `2.0.0`, tag `v2.0.0`** (2026-11-01, ROAD-3452, the owner's V2) — on `sdk-v2.0` (contracts 2.0.0); every manifest says 2.0.0; GitHub release `v2.0.0`.
