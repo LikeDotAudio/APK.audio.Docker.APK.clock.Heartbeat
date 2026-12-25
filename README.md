@@ -1,5 +1,7 @@
 # CLOCK.Heartbeat
 
+**Read:** [Manual](Documentation/%F0%9F%A7%A9Manual%20and%20Artifacts/MANUAL.md) · [Contracts](Documentation/%F0%9F%A4%9DStandards%20and%20Protocols/CONTRACTS.md) · [Character](Documentation/%F0%9F%8F%9BPhilosophy/CHARACTER.md) · [Ideas](Documentation/%F0%9F%92%A1Notes%20and%20Ideas/DEVELOPMENT-IDEAS.md)
+
 **Wiki:** [Documentation/README.md](Documentation/README.md) — principles, architecture, delivery.
 
 The bench metronome (`apkaudio-heartbeat`) as its own container: `Portal-Heartbeat`, image
@@ -10,10 +12,10 @@ the top of the hour. It is the Missions "Timer"; the OS drum kit (`POD.THIN/OS/M
 | | |
 |---|---|
 | **Recipe** | `Docker/Dockerfile`, `Docker/docker-compose.yml`, `Docker/docker-compose.host.yml` (host-networking overlay) |
-| **Source** | `SRC/` (this repository — https://github.com/LikeDotAudio/APK.audio.Docker.APK.clock.Heartbeat.git) — the `apkaudio-heartbeat` crate (`main.rs` schedules, `tiers.rs` + `SRC/tiers.json` the one tier table, `bus.rs` the MQTT edge, `self_test.rs`), its own empty `[workspace]`, `apkaudio-contracts` from the APK.plugin.SDK git tag `sdk-v0.7` |
+| **Source** | `SRC/` (this repository — https://github.com/LikeDotAudio/APK.audio.Docker.APK.clock.Heartbeat.git) — the `apkaudio-heartbeat` crate (`main.rs` schedules, `tiers.rs` + `SRC/tiers.json` the one tier table, `bus.rs` the MQTT edge, `self_test.rs`), its own empty `[workspace]`, `apkaudio-contracts` from the APK.plugin.SDK git tag `sdk-v2.5` |
 | **Build context** | this stack's `SRC/` alone (`context: ../SRC`), trimmed by `SRC/.dockerignore`; `cargo build --release --locked` |
 | **Talks to** | the broker only (`broker:1883` on `apk-audio_default`; `127.0.0.1:1883` under the host overlay, with `APK_MQTT_USERNAME` / `APK_MQTT_PASSWORD` from the shell) |
-| **Publishes** | no ports. Logs to the external `apk-audio-logs` volume at `/logs/Portal-Heartbeat`. Runs as `nobody` (`USER 65534:65534`) |
+| **Publishes** | no ports. Mounts the external `apk-audio-logs` volume and sets `/logs/Portal-Heartbeat`, but writes its messages to standard output. Runs as `nobody` (`USER 65534:65534`) |
 
 Started with the portal broker (`POD.databus/DATABUS.Broker.MQTT/Docker/docker-compose.portal-broker.yml`),
 which `include:`s this file; `POD.THIN/WEB.Frontend-Assets/SRC/launcher/launch.py` adds the host overlay

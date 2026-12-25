@@ -2,7 +2,7 @@
 
 ← [Wiki home](../README.md) · topics and tiers are tabled in the [README](../../README.md)
 
-One binary, `apkaudio-heartbeat` (crate `SRC/Cargo.toml`, its own empty `[workspace]`, `apkaudio-contracts` from the APK.plugin.SDK git tag `sdk-v0.7`, `Cargo.lock` pinning that commit). Four files: `main.rs` (CLI, tier tasks, switches), `tiers.rs` (the table from `SRC/tiers.json` and the pure arithmetic — `next_edge`, `go_payload`, `status_doc`, `table_doc`), `bus.rs` (topics, session options and will, publish helpers with their QoS/retain), `self_test.rs`.
+One binary, `apkaudio-heartbeat` (crate `SRC/Cargo.toml`, its own empty `[workspace]`, `apkaudio-contracts` from the APK.plugin.SDK git tag `sdk-v2.5`, `Cargo.lock` pinning that commit). Four files: `main.rs` (CLI, tier tasks, switches), `tiers.rs` (the table from `SRC/tiers.json` and the pure arithmetic — `next_edge`, `go_payload`, `status_doc`, `table_doc`), `bus.rs` (topics, session options and will, publish helpers with their QoS/retain), `self_test.rs`.
 
 ## Use
 
