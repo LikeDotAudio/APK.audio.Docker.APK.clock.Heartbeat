@@ -82,7 +82,7 @@ cargo run -- --host 127.0.0.1 --on Milli
 
 ## Limits
 
-- The beats are sent one time only. A subscriber that is offline loses them.
+- The service sends each beat one time only. A subscriber that is offline loses them.
 - A program that is very late joins the grid at the next edge. It does not send the lost beats.
 - The accuracy depends on the clock of the host.
 - The program writes its messages to standard output. Read them with `docker logs Portal-Heartbeat`.
