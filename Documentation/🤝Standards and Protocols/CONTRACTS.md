@@ -4,7 +4,7 @@
 
 ## MQTT topics
 
-Root: `APK.audio/System/Missions/Timer/Heartbeat` (`--root`, `APK_HEARTBEAT_ROOT`; `SRC/src/main.rs:66-67`).
+Root: `APK.audio/System/Missions/Timer/Heartbeat` (`--root`, `APK_HEARTBEAT_ROOT`; `SRC/src/main.rs:57-58`).
 
 | Topic | Direction | QoS | Retained | Payload | Kept at |
 |---|---|---|---|---|---|
@@ -44,6 +44,21 @@ Image `portal-heartbeat:local`, container `Portal-Heartbeat`, compose project `a
 ## Shared contracts
 
 `apkaudio-contracts` from `APK.plugin.SDK` tag `sdk-v2.5` (`SRC/Cargo.toml`): topic grammar, `AgentHeartbeat`, `self_test`, `agent_state`, `broker_auth`, `time`.
+
+## Session and self-test details
+
+- Keep-alive 15 s, packet limit 16 KiB each way, request queue 4096 (`SRC/src/bus.rs:51`, `:57`, `:69`).
+- After a broker error, the loop waits 3 s and polls again (`SRC/src/main.rs:371-374`).
+- Self-test check ids: `landing_spots_build`, `every_tier_divides_the_hour`, `the_roster_row_builds` (depth `self`), `the_broker_session_carried_this_press` (depth `bus`) (`SRC/src/self_test.rs:28-48`, `:117-121`).
+- A withdrawal of engagement also publishes an agent state report (`SRC/src/self_test.rs:86-98`).
+- `Status` values: `beat` = elapsed hour / 36 s, `sub` = remainder / 360 ms, `second` 0-59, `minute` 0-59 (`SRC/src/tiers.rs:115-134`).
+- The startup log prints the tier table and the topics (`SRC/src/main.rs:199-214`).
+
+## Audit coverage
+
+Read for this audit (comment-only and blank lines and test modules skipped): `.gitignore`, `README.md`, `Docker/Dockerfile`, `Docker/docker-compose.yml`, `Docker/docker-compose.host.yml`, `SRC/.dockerignore`, `SRC/Cargo.toml`, `SRC/build.rs`, `SRC/tiers.json`, and `SRC/src/{main,bus,tiers,self_test}.rs`.
+
+Not read: `SRC/Cargo.lock` and the test modules.
 
 ## Names in the source that are not contracts
 
