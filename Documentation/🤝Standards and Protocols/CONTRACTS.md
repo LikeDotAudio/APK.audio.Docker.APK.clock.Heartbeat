@@ -44,3 +44,11 @@ Image `portal-heartbeat:local`, container `Portal-Heartbeat`, compose project `a
 ## Shared contracts
 
 `apkaudio-contracts` from `APK.plugin.SDK` tag `sdk-v2.5` (`SRC/Cargo.toml`): topic grammar, `AgentHeartbeat`, `self_test`, `agent_state`, `broker_auth`, `time`.
+
+## Names in the source that are not contracts
+
+The source holds these names. Each one is not a contract, for the reason given.
+
+| Name | File and line | Why |
+|---|---|---|
+| `APK.audio/System/Missions/Timer/Heartbeat/Beat` | `SRC/src/bus.rs:99` | test value in unit test code: instance of pattern `APK.audio/System/Missions/Timer/Heartbeat/<Tier>` |
